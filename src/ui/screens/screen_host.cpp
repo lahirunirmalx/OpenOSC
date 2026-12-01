@@ -90,6 +90,7 @@ void ScreenHost::build(lv_obj_t *parent, const Theme &theme) {
         }
         elements_.bind(id, object);
     }
+    MeterReading::tubes(elements_.get(ElementId::Reading)); // The Nixie face's unlit cathodes.
     chrome_ = lv_obj_create(root_);
     lv_obj_remove_style_all(chrome_);
     lv_obj_set_size(chrome_, StatusBarLayout::Width, StatusBarLayout::Height);

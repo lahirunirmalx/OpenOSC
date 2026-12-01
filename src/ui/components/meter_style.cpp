@@ -6,7 +6,7 @@
 
 namespace openosc::ui {
 const char *MeterStyles::faceName(unsigned face) { // The typefaces' own names, and the segment display's.
-    static constexpr TextId names[] = {TextId::FaceIbm, TextId::FaceMono, TextId::FaceSegment};
+    static constexpr TextId names[] = {TextId::FaceIbm, TextId::FaceMono, TextId::FaceSegment, TextId::FaceNixie};
     return tr(names[face < Faces ? face : unsigned(Ibm)]);
 }
 const char *MeterStyles::paletteName(unsigned scheme) {
@@ -71,7 +71,8 @@ ReadingFonts MeterStyles::reading(unsigned face, unsigned size) {
     // 72 and 80: the large reading (Primary without bar graph and statistics).
     static const Sized faces[Faces][4] = {{{80, &openosc_ibm_80}, {72, &openosc_ibm_72}, {64, &openosc_ibm_64}, {52, &openosc_ibm_52}},
                                           {{80, &openosc_mono_80}, {72, &openosc_mono_72}, {64, &openosc_mono_64}, {56, &openosc_numeric_56}},
-                                          {{80, &openosc_segment_80}, {72, &openosc_segment_72}, {64, &openosc_segment_64}, {52, &openosc_segment_52}}};
+                                          {{80, &openosc_segment_80}, {72, &openosc_segment_72}, {64, &openosc_segment_64}, {52, &openosc_segment_52}},
+                                          {{80, &openosc_nixie_80}, {72, &openosc_nixie_72}, {64, &openosc_nixie_64}, {52, &openosc_nixie_52}}};
     static const Sized shared[] = {{40, &openosc_numeric_40}, {32, &openosc_numeric_32}, {24, &openosc_ui_24},
                                    {14, &openosc_ui_14}, {12, &openosc_ui_12}};
     ReadingFonts result;

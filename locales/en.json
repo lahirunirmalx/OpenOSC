@@ -53,6 +53,10 @@
             "full": "Segment",
             "note": "Seven-segment display face"
         },
+        "face_nixie": {
+            "full": "Nixie",
+            "note": "Nixie tube display face"
+        },
         "palette_dark": "Dark",
         "palette_amber": "Amber",
         "palette_paper": "Paper",

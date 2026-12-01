@@ -38,6 +38,7 @@
         "face_ibm": "IBM",
         "face_mono": "Mono",
         "face_segment": "数码管",
+        "face_nixie": "辉光管",
         "palette_dark": "深色",
         "palette_amber": "琥珀",
         "palette_paper": "纸白",
