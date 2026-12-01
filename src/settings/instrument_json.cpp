@@ -38,7 +38,7 @@ constexpr const char *thermocoupleTypes[] = {"b", "e", "j", "k", "n", "r", "s", 
 static_assert(sizeof thermocoupleTypes / sizeof *thermocoupleTypes == unsigned(dmm::ThermocoupleType::Count), "a key per thermocouple type");
 constexpr const char *factoryRecordFormats[] = {"auto", "long", "compact", "mkr"}; // FactoryRecordPolicy.
 constexpr const char *displays[] = {"primary", "statistics", "trend", "analog"};
-constexpr const char *faces[] = {"ibm", "mono", "segment"}, *palettes[] = {"dark", "amber", "paper"};
+constexpr const char *faces[] = {"ibm", "mono", "segment", "nixie"}, *palettes[] = {"dark", "amber", "paper"};
 constexpr uint32_t trendSpans[] = {10, 30, 60, 120, 300, 600, 1800, 3600}; // dmm::History::SpanSeconds.
 constexpr const char *presets[] = {"custom", "hybrid"}; // meter.appearance_preset (MeterPreferences::preset).
 // scope.keys (ScopeKeys): AUTO and the F2/F4 holds, in the order of their enums.

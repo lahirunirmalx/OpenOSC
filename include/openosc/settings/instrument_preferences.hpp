@@ -57,7 +57,7 @@ struct ScopePreferences {
 };
 struct MeterPreferences {
     // display: 0 primary, 1 statistics (MIN/MAX/AVG always shown), 2 trend, 3 analog dial (appended: 0..2 keep their meaning).
-    static constexpr uint32_t Displays = 4, Faces = 3, Palettes = 3, AnalogDisplay = 3;
+    static constexpr uint32_t Displays = 4, Faces = 4, Palettes = 3, AnalogDisplay = 3;
     uint32_t display = 0, statistics = 1, automatic = 1, range = 0;
     uint8_t bar = 1; // The 0-25 bar graph.
     // Measurement > Diode tones (GitHub #49, dmm::DiodeTones): off by default; boards without the
@@ -69,7 +69,7 @@ struct MeterPreferences {
     static constexpr bool displayOffered(uint32_t display, bool statistics) {
         return display < Displays && !(statistics && display == StatisticsDisplay);
     }
-    uint32_t face = 0, palette = 0; // ui::MeterStyles: IBM/Mono/Segment, Dark/Amber/Paper.
+    uint32_t face = 0, palette = 0; // ui::MeterStyles: IBM/Mono/Segment/Nixie, Dark/Amber/Paper.
     // The function (MeterFunctions index) the manual `range` was confirmed in; MeterFunctionCount:
     // unknown (files before it) - such a manual range is not restored, Auto still is.
     uint32_t rangeFunction = MeterFunctionCount;
