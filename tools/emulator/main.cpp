@@ -171,7 +171,7 @@ struct Emulator {
     unsigned mode = VDc, display = 0, language = 0, shots = 0;
     double value[ModeCount];
     bool overload = false, held = false, jitter = true, dirty = true;
-    unsigned face = 0; // MENU > Digits on the device: IBM, Mono, Segment (MeterStyles::Face).
+    unsigned face = 0; // MENU > Digits on the device: IBM, Mono, Segment, Nixie (MeterStyles::Face).
     // MENU > Bar graph and Statistics on the device. With both off, the digital reading grows to 72/80 px.
     bool bar = true, stats = true;
     dmm::Result shown; // The last reading: the bar and the needle move towards it between readings.
