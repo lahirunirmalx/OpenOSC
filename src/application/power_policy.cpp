@@ -11,10 +11,10 @@ void ApplicationController::applyBrightness() {
     const unsigned level = dimmed_ ? prefs_.idle.dimmedBrightness(prefs_.brightness) : prefs_.brightness;
     PowerControl::brightness(shutdownBacklightOff_ ? 0 : level);
 }
-// The DMM's packet is usable while current, confirmed (no selection under way) and not held (the
-// manual HOLD, the meter's own, a hold mode's capture); a thermocouple reads millivolts, never a range.
-// An OL on show is current too: the detector takes it as its range's full scale, so the reading that
-// follows it counts (GitHub #460, resistance with open probes).
+// The DMM's settled reading (Session::live: no resistance settling packet) is usable while fresh,
+// confirmed (no selection under way) and not held (the manual HOLD, the meter's own, a hold mode's
+// capture); a thermocouple reads millivolts, never a range. A fresh OL or blank is usable too: the
+// Ohm group's open probes read OL (GitHub #460), and dmm::ActivityDetector decides per function.
 // Off or another instrument on show: nothing else is read, only the trigger serial is followed.
 bool ApplicationController::measurementActivity() {
     MeasurementWake::Pass pass;
@@ -27,9 +27,9 @@ bool ApplicationController::measurementActivity() {
         pass.instrument = shutdown_ == Shutdown::None && !autoBusy() && !bodeOwns() && !data_.zeroBusy();
     if (meterWakes && pass.instrument) {
         const auto &meter = data_.meter();
-        pass.reading = &meter.latest();
         const DataStatus status = meter.status(data_.nowUs(), 2000000);
-        pass.usable = (status == DataStatus::Ok || status == DataStatus::Overload) && !meter.awaitingFunction() &&
+        pass.reading = &meter.live();
+        pass.usable = (status == DataStatus::Ok || status == DataStatus::Overload || status == DataStatus::NoReading) && !meter.awaitingFunction() &&
                       data_.dmmSelectionStatus() != DataStatus::Busy && !meter.held() && !meter.holding() && !meter.thermocouple();
     }
     return measurementWake_.poll(pass);

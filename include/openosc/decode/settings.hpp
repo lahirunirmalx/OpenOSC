@@ -6,7 +6,7 @@ namespace openosc::decoding {
 // Scope is as it was. It is switched on by Analyze > Decoder > Protocol. `enabled` and `protocol` apart:
 // F4 Scope leaves the decoder (enabled 0) and keeps the protocol, view and parameters for the next time.
 // New protocols are appended: the IDs of the others never change.
-enum class Protocol : uint8_t { Off, Uart, I2c, Spi, Lin, Can, Rs232, Rs485, Dmx512, OneWire, Modbus, Ws2812, Ir, Mdio, Mavlink, Sbus, Crsf, Dshot, Sdi12, Count };
+enum class Protocol : uint8_t { Off, Uart, I2c, Spi, Lin, Can, Rs232, Rs485, Dmx512, OneWire, Modbus, Ws2812, Ir, Mdio, Mavlink, Sbus, Crsf, Dshot, Dcf77, Sdi12, Count };
 enum class View : uint8_t { Annotations, Split, Table, Count };
 // Complete: the record shown is decoded whole (the capture waits for it). Live: a bit snapshot, then
 // the record released; only once its spike and memory owner are accepted (Protocols::liveAvailable).
@@ -21,7 +21,7 @@ struct UartSettings {
     uint32_t baud = 115200;
     uint8_t dataBits = 8, parity = 0, stopHalfBits = 2; // 5..9; None/Even/Odd/Mark/Space; 2/3/4 = 1/1.5/2 stop bits.
     uint8_t msbFirst = 0, inverted = 0;                 // inverted: the line idles low.
-    uint8_t ascii = 0; // The table shows a row's bytes as characters (GitHub #477): display only, not in hash().
+    uint8_t ascii = 0;                                  // 0: Hex, 1: ASCII (fits existing padding).
     int16_t rs232ThresholdMv = 0;                       // At the probe tip, for either line. Fits the existing padding.
     bool operator==(const UartSettings &o) const {
         return baud == o.baud && dataBits == o.dataBits && parity == o.parity && stopHalfBits == o.stopHalfBits &&
@@ -96,6 +96,8 @@ struct Settings {
     Hysteresis hysteresis = Hysteresis::Auto;
     uint8_t sbusNormal = 0; // Standard SBUS is inverted (idle low).
     uint8_t dshotBidirectional = 0;
+    uint8_t dcf77Inverted = 0; // 0: idle high (active-low pulses); 1: idle low (active-high pulses).
+    uint8_t dcf77Carrier = 0;  // 0: baseband pulses; 1: 77.5 kHz AM carrier envelope.
     uint8_t sdi12Normal = 0; // The SDI-12 data line idles low (inverted).
     int32_t thresholdMv[2] = {1650, 1650}; // At the probe tip, per channel.
     uint32_t hysteresisMv = 200;        // Manual: the total width around the threshold.

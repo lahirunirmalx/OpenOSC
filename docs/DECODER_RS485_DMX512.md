@@ -31,9 +31,8 @@ reference with the intended USB connection in place before attaching the probes.
 | --- | --- | --- |
 | Source | `Data+ CH1 - Data- CH2` (default), `Receiver RO on CH1/CH2` | The differential pair, or the logic output of an external receiver |
 | RO line | CH1, CH2 | Receiver source only |
-| Baud, Data bits, Parity, Stop bits, Bit order | as UART | RS-485 only; DMX512 is fixed at 250 kbaud 8N2, LSB first |
+| Baud, Data bits, Parity, Stop bits, Bit order, Data format | as UART | RS-485 only; DMX512 is fixed at 250 kbaud 8N2, LSB first |
 | Detect baud | in HOLD | RS-485 only; works on CH1 − CH2 too |
-| Data as | `HEX` (default), `ASCII` | RS-485 only; the table shows a row's bytes as characters, a byte outside 32..126 as `.` |
 | Polarity | `Normal (idle high)`, `Inverted (idle low)` | Normal: the line idles (MARK) where CH1 − CH2, or RO, is high |
 | CH1-CH2 thr | default 0 V | The centre of the decision band for CH1 − CH2 |
 | Hysteresis | Auto, Manual | The total width of the band around the threshold |
@@ -131,6 +130,12 @@ strip label is the START code and the slot count, for example `SC00 512`.
 | `EVT>` | The result's storage is full (512 rows or 4096 data bytes) |
 
 RS-485 shows the UART results: `PE`, `FE`, `BRK`, `?` and so on.
+
+In **Table** during **RUN** with finite captures, RS-485 keeps up to 12 recent rows. Rows
+from earlier captures are marked `hist` and stay visible between bursts. Capture-relative
+times and Detail apply to the current record. **HOLD**, **Roll** and **Split** show the
+current result. For sparse traffic, a Normal trigger on the start-bit edge can help capture
+more of the bursts.
 
 ## CSV and SCPI
 

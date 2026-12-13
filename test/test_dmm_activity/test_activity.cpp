@@ -1,4 +1,4 @@
-// Wake on measurement's DMM activity (include/openosc/measurement/dmm/activity.hpp, GitHub #169, #460).
+// Wake on measurement's DMM activity (include/openosc/measurement/dmm/activity.hpp, GitHub #169, #460, #522).
 // The readings are built from the board's own range tables, so the same tests run for both models.
 #include "openosc/application/measurement_wake.hpp"
 #include "openosc/measurement/dmm/activity.hpp"
@@ -90,6 +90,26 @@ void test_flicker_to_ol_at_the_top_of_a_range_does_not_count() {
     }
 }
 
+// Open probes hunting on OL, then a part just above the lower range's full scale on the next range:
+// contact, although OL taken as that range's full scale would be only 0.4 % away. OL and a value
+// compare in SI only when both name the same range; an OL whose range is unknown stays a state.
+void test_contact_after_an_ol_hunt_over_a_range_boundary_counts() {
+    const double ratio = range(Function::Resistance, 0).maximumSi / range(Function::Resistance, 1).maximumSi;
+    ActivityDetector detector;
+    TEST_ASSERT_FALSE(detector.observe(ohmsOverload(1), true));
+    TEST_ASSERT_FALSE(detector.observe(ohmsOverload(0), true));
+    TEST_ASSERT_TRUE(detector.observe(ohms(1, 1.004 * ratio), true)); // 251 Ohm on 2.5 kOhm (ZT703S).
+    TEST_ASSERT_TRUE(detector.observe(ohmsOverload(0), true));        // Off again, OL in the lower range.
+
+    Result unknown = ohmsOverload(1);
+    unknown.decimals = 255; // No range named.
+    detector.reset();
+    TEST_ASSERT_FALSE(detector.observe(ohms(1, 0.96), true)); // The baseline.
+    TEST_ASSERT_FALSE(detector.observe(ohms(1, 0.97), true)); // Same range, under the threshold.
+    TEST_ASSERT_TRUE(detector.observe(unknown, true));
+    TEST_ASSERT_TRUE(detector.observe(ohms(1, 0.96), true));
+}
+
 // Taking the probes off a resistor (a value, then OL) counts as moving the reading does.
 void test_ol_after_a_low_reading_counts() {
     ActivityDetector detector;
@@ -134,7 +154,8 @@ void test_continuity_and_diode() {
     }
 }
 
-// Another function, a blank or an unusable reading is a new baseline, never activity.
+// Another function or an unusable reading is a new baseline, never activity. A blank in the Ohm group
+// (no number yet, as while ranging or measuring a capacitor) keeps the reference (GitHub #460).
 void test_baseline_rules_stay() {
     ActivityDetector detector;
     TEST_ASSERT_FALSE(detector.observe(rangeless(Kind::Continuity, true), true));
@@ -142,8 +163,8 @@ void test_baseline_rules_stay() {
     Result blank = packet(Kind::Resistance, Quantity::Resistance, "Ohm", 255);
     blank.primary.status = DataStatus::NoReading;
     TEST_ASSERT_FALSE(detector.observe(blank, true));
-    TEST_ASSERT_FALSE(detector.armed());
-    TEST_ASSERT_FALSE(detector.observe(ohms(1, 0.5), true));
+    TEST_ASSERT_TRUE(detector.armed());
+    TEST_ASSERT_TRUE(detector.observe(ohms(1, 0.5), true)); // 10 Ohm to 1.25 kOhm (ZT703S) across the blank.
     TEST_ASSERT_FALSE(detector.observe(ohmsOverload(1), false)); // Unusable: dropped.
     TEST_ASSERT_FALSE(detector.armed());
     TEST_ASSERT_FALSE(detector.observe(ohms(0, 0.04), true));
@@ -186,6 +207,7 @@ int main() {
     RUN_TEST(test_resistor_after_ol_counts);
     RUN_TEST(test_open_probes_stay_quiet);
     RUN_TEST(test_flicker_to_ol_at_the_top_of_a_range_does_not_count);
+    RUN_TEST(test_contact_after_an_ol_hunt_over_a_range_boundary_counts);
     RUN_TEST(test_ol_after_a_low_reading_counts);
     RUN_TEST(test_resistor_change_across_ranges_counts);
     RUN_TEST(test_small_move_over_a_range_boundary_does_not_count);

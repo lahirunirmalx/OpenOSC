@@ -1,9 +1,11 @@
 // UART decoder (src/decode/protocols/uart.cpp) on synthetic lines: 1 MS/s, 100 kBd, 10 points a bit.
 #include "openosc/decode/protocols/uart.hpp"
 #include "openosc/decode/settings.hpp"
+#include "openosc/decode/table_history.hpp"
 #include "openosc/decode/table_text.hpp"
-#include <unity.h>
 #include <cstring>
+#include <memory>
+#include <unity.h>
 #include <vector>
 
 using namespace openosc;
@@ -144,68 +146,6 @@ void test_uart_payload_can_reclaim_timing_storage() {
     }
     TEST_ASSERT_EQUAL_UINT(ResultSet::Pool, stored);
     TEST_ASSERT_EQUAL_UINT(0, result.lost());
-}
-
-// GitHub #477: with Data as ASCII the table shows a row's bytes as characters, Detail's rule (printable
-// 32..126 as they are, any other byte '.'), cut with '~' when they do not fit; HEX stays the default.
-void test_table_row_shows_ascii() {
-    Line line;
-    line.hold(1, 30);
-    for (uint8_t c : {uint8_t('H'), uint8_t('i'), uint8_t('!'), uint8_t(0x0D), uint8_t(0x0A)}) { line.character(c, 8, -1, 1); line.hold(1, 1); }
-    line.hold(1, 40);
-    decode(line, options8N1());
-    TEST_ASSERT_EQUAL_UINT(1, result.count());
-    TableText::Line text;
-    TableText::row(result, 0, TableText::unit(result), false, text);
-    TEST_ASSERT_NOT_NULL_MESSAGE(std::strstr(text, "48 69 21 0D 0A"), text);
-    TableText::row(result, 0, TableText::unit(result), false, text, true);
-    TEST_ASSERT_NOT_NULL_MESSAGE(std::strstr(text, " Hi!.. "), text);
-    TEST_ASSERT_NULL_MESSAGE(std::strstr(text, "48 69"), text);
-    TEST_ASSERT_EQUAL_UINT(TableText::Columns, std::strlen(text));
-}
-
-void test_table_row_ascii_is_cut_with_tilde() {
-    Line line;
-    line.hold(1, 30);
-    for (unsigned i = 0; i < 40; ++i) { line.character(uint8_t('a' + i % 26), 8, -1, 1); line.hold(1, 1); }
-    line.hold(1, 40);
-    decode(line, options8N1());
-    TEST_ASSERT_EQUAL_UINT(1, result.count());
-    TableText::Line text;
-    TableText::row(result, 0, TableText::unit(result), false, text, true);
-    TEST_ASSERT_NOT_NULL_MESSAGE(std::strstr(text, "abcdefghij"), text);
-    TEST_ASSERT_NOT_NULL_MESSAGE(std::strchr(text, '~'), text);
-    TEST_ASSERT_EQUAL_UINT(TableText::Columns, std::strlen(text));
-}
-
-void test_table_row_nine_bit_stays_hex() { // A 9-bit character is no ASCII: the row keeps its HEX.
-    Line line;
-    line.hold(1, 30);
-    line.character(0x141, 9, -1, 1);
-    line.hold(1, 40);
-    auto options = options8N1();
-    options.format.dataBits = 9;
-    decode(line, options);
-    TEST_ASSERT_EQUAL_UINT(1, result.count());
-    TableText::Line text;
-    TableText::row(result, 0, TableText::unit(result), false, text, true);
-    TEST_ASSERT_NOT_NULL_MESSAGE(std::strstr(text, "141"), text);
-}
-
-// The setting is display only: it is saved (Settings differ) but the result's hash is the same, so
-// DecodeJob::configure keeps the result on show when HEX / ASCII is switched (in HOLD too).
-void test_ascii_setting_keeps_the_result() {
-    Settings hex;
-    hex.enabled = 1;
-    hex.protocol = Protocol::Rs485;
-    Settings ascii = hex;
-    ascii.uart.ascii = 1;
-    TEST_ASSERT_TRUE(hex.valid());
-    TEST_ASSERT_TRUE(ascii.valid());
-    TEST_ASSERT_TRUE(hex != ascii);
-    TEST_ASSERT_EQUAL_HEX32(hex.hash(), ascii.hash());
-    ascii.uart.ascii = 2;
-    TEST_ASSERT_FALSE(ascii.valid());
 }
 
 void test_stop_bit_at_space_is_framing_error() {
@@ -370,16 +310,166 @@ void test_invalid_configuration_is_refused() {
     o.baud = 1000000; // One point a bit: below the two points a bit the clock needs.
     TEST_ASSERT_FALSE(decoder.configure(o, Fs));
 }
+void test_uart_ascii_formatting_and_settings() {
+    // Printable ASCII, common control escapes, and non-ASCII fallback (\xHH).
+    const auto line = characters({'H', 'i', 0x00, '\t', '\n', '\r', 0x7F, 0xFF});
+    decode(line, options8N1());
+    TEST_ASSERT_EQUAL_UINT32(1, result.count());
+
+    char val[16];
+    TableText::value(result, 0, 0, val, sizeof val, false);
+    TEST_ASSERT_EQUAL_STRING("48", val);
+    TableText::value(result, 0, 0, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("H", val);
+    TableText::value(result, 0, 2, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("\\0", val);
+    TableText::value(result, 0, 3, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("\\t", val);
+    TableText::value(result, 0, 4, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("\\n", val);
+    TableText::value(result, 0, 5, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("\\r", val);
+    TableText::value(result, 0, 6, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("\\x7F", val);
+    TableText::value(result, 0, 7, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("\\xFF", val);
+    for (const bool ascii : {false, true}) // The strip places a word by its width before formatting it.
+        for (unsigned k = 0; k < 8; ++k) {
+            TableText::value(result, 0, k, val, sizeof val, ascii);
+            TEST_ASSERT_EQUAL_UINT(std::strlen(val), TableText::valueWidth(result, 0, k, ascii));
+        }
+
+    char lbl[32];
+    TableText::label(result, 0, lbl, sizeof lbl, 18, true);
+    TEST_ASSERT_EQUAL_STRING("Hi\\0\\t\\n\\r\\x7F\\xFF", lbl);
+    TableText::label(result, 0, lbl, sizeof lbl, 7, true);
+    TEST_ASSERT_EQUAL_STRING("Hi\\0\\t~", lbl);
+
+    TableText::Line rowHex, rowAscii;
+    TableText::row(result, 0, TableText::unit(result), false, rowHex, false);
+    TableText::row(result, 0, TableText::unit(result), false, rowAscii, true);
+    TEST_ASSERT_NOT_NULL(std::strstr(rowHex, "48 69 00"));
+    TEST_ASSERT_NOT_NULL(std::strstr(rowAscii, "Hi\\0\\t\\n\\r\\x7F\\xFF"));
+
+    // 9-bit non-ASCII value uses 3 hex digits (\x141).
+    Line line9;
+    line9.hold(1, 20);
+    line9.character(0x141, 9, -1, 1);
+    line9.hold(1, 20);
+    auto opts9 = options8N1();
+    opts9.format.dataBits = 9;
+    decode(line9, opts9);
+    TableText::value(result, 0, 0, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("\\x141", val);
+    TEST_ASSERT_EQUAL_UINT(5, TableText::valueWidth(result, 0, 0, true));
+    TEST_ASSERT_EQUAL_UINT(3, TableText::valueWidth(result, 0, 0, false));
+
+    // Settings: toggling uart.ascii is valid and preserves Settings::hash().
+    Settings s;
+    TEST_ASSERT_TRUE(s.valid());
+    const uint32_t h0 = s.hash();
+    s.uart.ascii = 1;
+    TEST_ASSERT_TRUE(s.valid());
+    TEST_ASSERT_EQUAL_UINT32(h0, s.hash());
+    s.uart.ascii = 2;
+    TEST_ASSERT_FALSE(s.valid());
+}
+
+namespace {
+// A published RS-485 result of record `sequence`: "1\r\n" when `burst`; triggered on the burst's
+// edge, else an AUTO record (untriggered: another trigger index and fingerprint, GitHub #477 bench).
+void rs485Result(ResultSet &set, uint32_t sequence, bool burst, uint32_t settingsHash = 77, uint32_t generation = 1) {
+    Line line;
+    line.hold(1, 20);
+    if (burst) for (const uint16_t c : {uint16_t('1'), uint16_t('\r'), uint16_t('\n')}) line.character(c, 8, -1, 1);
+    line.hold(1, 20);
+    RecordKey key;
+    key.generation = generation; key.sequence = sequence; key.timestampUs = uint64_t(sequence) * 62500;
+    key.samples = uint32_t(line.levels.size()); key.fingerprint = burst ? 0x0F1738F4u : 0xB745BFA7u; key.valid = true;
+    UartDecoder decoder;
+    TEST_ASSERT_TRUE(decoder.configure(options8N1(), Fs));
+    set.reset(key, settingsHash, Protocol::Rs485);
+    decoder.start(set, line.levels.front());
+    const auto t = line.transitions();
+    decoder.feed(t.data(), unsigned(t.size()), set);
+    decoder.finish(uint32_t(line.levels.size()), set);
+    set.samplesPerSecond = Fs; set.triggered = burst; set.triggerIndex = burst ? 20 * PointsPerBit : 0;
+    set.status = DecodeStatus::Done;
+}
+} // namespace
+// GitHub #477: 1/s "1\r\n" between AUTO records without events. Each published burst adds its row
+// once, labelled "hist" once an empty record is on show; at most 12 rows; a result already on show
+// when the list starts or resumes is not added; other settings, generation or data format restart it.
+void test_rs485_table_history_keeps_sparse_rows() {
+    auto burst = std::make_unique<ResultSet>(), idle = std::make_unique<ResultSet>();
+    TableHistory history;
+    uint32_t revision = 5, sequence = 1;
+    rs485Result(*burst, sequence++, true);
+    history.observe(burst.get(), revision, true); // Already on show: a baseline.
+    TEST_ASSERT_EQUAL_UINT(0, history.rows(revision + 1));
+    rs485Result(*idle, sequence++, false);
+    history.observe(idle.get(), ++revision, true);
+    TEST_ASSERT_EQUAL_UINT(0, history.rows(revision));
+
+    rs485Result(*burst, sequence++, true);
+    const uint8_t before = history.version();
+    history.observe(burst.get(), ++revision, true);
+    TEST_ASSERT_NOT_EQUAL(before, history.version());
+    TEST_ASSERT_EQUAL_UINT(0, history.rows(revision)); // Its own row is the live one.
+    history.observe(burst.get(), revision, true);       // The same publication: once.
+    rs485Result(*idle, sequence++, false);
+    history.observe(idle.get(), ++revision, true);
+    TEST_ASSERT_EQUAL_UINT(1, history.rows(revision));
+    TableText::Line row, live;
+    history.row(0, row);
+    TableText::row(*burst, 0, TableText::unit(*burst), false, live, true);
+    TEST_ASSERT_EQUAL_MEMORY("      hist ", row, TableText::Time + 2); // Never selected, no time of its own.
+    TEST_ASSERT_EQUAL_STRING(live + TableText::Time + 2, row + TableText::Time + 2); // ID, DATA, status as published.
+    TEST_ASSERT_NOT_NULL(std::strstr(row, "1\\r\\n"));
+    history.observe(idle.get(), ++revision, true);   // Records without events: the list stands.
+    TEST_ASSERT_EQUAL_UINT(1, history.rows(revision));
+
+    for (int i = 0; i < 14; ++i) {
+        rs485Result(*burst, sequence++, true);
+        history.observe(burst.get(), ++revision, true);
+        rs485Result(*idle, sequence++, false);
+        history.observe(idle.get(), ++revision, true);
+    }
+    TEST_ASSERT_EQUAL_UINT(TableHistory::Rows, history.rows(revision));
+
+    // HOLD or a trace: paused; the result on show at the resume is not added.
+    history.pause();
+    rs485Result(*burst, sequence++, true);
+    history.observe(burst.get(), ++revision, true);
+    rs485Result(*idle, sequence++, false);
+    history.observe(idle.get(), ++revision, true);
+    TEST_ASSERT_EQUAL_UINT(TableHistory::Rows, history.rows(revision));
+
+    history.observe(idle.get(), revision, false); // Hex: the formatted rows are of another format.
+    TEST_ASSERT_EQUAL_UINT(0, history.rows(revision));
+    rs485Result(*burst, sequence++, true);
+    history.observe(burst.get(), ++revision, false);
+    rs485Result(*idle, sequence++, false, 78); // Other settings.
+    history.observe(idle.get(), ++revision, false);
+    TEST_ASSERT_EQUAL_UINT(0, history.rows(revision));
+    rs485Result(*burst, sequence++, true, 78);
+    history.observe(burst.get(), ++revision, false);
+    history.observe(nullptr, ++revision, false); // A clear (a new source).
+    TEST_ASSERT_EQUAL_UINT(0, history.rows(revision));
+    rs485Result(*burst, sequence++, true, 78, 2);
+    history.observe(burst.get(), ++revision, false);
+    rs485Result(*idle, sequence++, false, 78, 2);
+    history.observe(idle.get(), ++revision, false);
+    TEST_ASSERT_EQUAL_UINT(1, history.rows(revision)); // After a clear, the next result is new.
+    history.row(0, row);
+    TEST_ASSERT_NOT_NULL(std::strstr(row, "31 0D 0A"));
+}
 
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_byte_0x55_8n1);
     RUN_TEST(test_close_characters_form_one_event);
     RUN_TEST(test_grouped_nine_bit_characters_keep_their_own_intervals);
-    RUN_TEST(test_table_row_shows_ascii);
-    RUN_TEST(test_table_row_ascii_is_cut_with_tilde);
-    RUN_TEST(test_table_row_nine_bit_stays_hex);
-    RUN_TEST(test_ascii_setting_keeps_the_result);
     RUN_TEST(test_uart_payload_can_reclaim_timing_storage);
     RUN_TEST(test_stop_bit_at_space_is_framing_error);
     RUN_TEST(test_wrong_even_parity_is_flagged);
@@ -393,5 +483,7 @@ int main() {
     RUN_TEST(test_autobaud_glitch_is_not_undersampled);
     RUN_TEST(test_autobaud_well_sampled_is_not_undersampled);
     RUN_TEST(test_autobaud_two_characters_pass_no_rate);
+    RUN_TEST(test_uart_ascii_formatting_and_settings);
+    RUN_TEST(test_rs485_table_history_keeps_sparse_rows);
     return UNITY_END();
 }
