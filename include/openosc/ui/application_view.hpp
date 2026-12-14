@@ -80,6 +80,7 @@ public:
                     const dmm::Statistics *statistics = nullptr) { multimeter(result, held, status, ui::MeterContext{statistics}); }
     void multimeter(const dmm::Result &result, bool held, DataStatus status, const ui::MeterContext &context);
     void generator(const generator::Snapshot &snapshot) { generator_.update(snapshot); }
+    void generatorFace(unsigned face) { generator_.face(face); } // The DMM's digits face (MeterPreferences::readingFace).
     void multimeterStatus(const dmm::Result &result, bool held, DataStatus status, bool relative = false, const char *hold = nullptr) {
         meter_.status(result, held, status, relative, hold);
     }

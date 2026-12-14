@@ -365,6 +365,7 @@ void ApplicationController::displayData(uint32_t now) {
         const auto output = data_.generator().snapshot();
         if (dataRefresh_ || output.enabled != lastGenerator_.enabled ||
             output.status != lastGenerator_.status) {
+            view_.generatorFace(prefs_.meter.readingFace());
             view_.generator(output);
             lastGenerator_ = output;
         }

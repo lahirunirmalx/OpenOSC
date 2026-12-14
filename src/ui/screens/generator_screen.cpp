@@ -2,6 +2,8 @@
 #include "openosc/i18n/text.hpp"
 #include "openosc/generator/capabilities.hpp"
 #include "openosc/ui/scope/format.hpp"
+#include "openosc/ui/components/meter_reading.hpp"
+#include "openosc/ui/components/meter_style.hpp"
 #include <cstdio>
 
 namespace openosc::ui {
@@ -18,9 +20,19 @@ void GeneratorScreen::activate(const ApplicationState &) {
     cards(); // Initial values are "--" and Off.
     host_.parameters().select(1);
     host_.status(TextId::Off, StatusTone::Neutral);
-    host_.elements().text(ElementId::Reading, "--");
+    digits("--");
     host_.elements().text(ElementId::Unit, "Hz");
     host_.elements().text(ElementId::Measurements, "");
+}
+void GeneratorScreen::digits(const char *text) {
+    auto &elements = host_.elements();
+    auto *label = elements.get(ElementId::Reading);
+    const auto &box = host_.theme().elements[unsigned(MeasurementMode::Generator)][unsigned(ElementId::Reading)];
+    const lv_font_t *font = Elements::font(box.font); // IBM and Mono: the theme's font, as before.
+    if (face_ == MeterStyles::Segment || face_ == MeterStyles::Nixie) // The largest that fits, else the shared numerals.
+        font = MeterReading::font(text, box.width, MeterStyles::reading(face_, DigitsSize), false);
+    if (lv_obj_get_style_text_font(label, LV_PART_MAIN) != font) lv_obj_set_style_text_font(label, font, 0);
+    elements.text(ElementId::Reading, text);
 }
 // F1 Wave, F2 Frequency (Unit in FREQUENCY: Hz/kHz/MHz), F3 Params, F4 Back from the list or Cancel
 // of a field or the frequency; the open panel's card accented.
@@ -66,7 +78,7 @@ void GeneratorScreen::update(const generator::Snapshot &snapshot) {
         std::snprintf(value, sizeof value, "%lu.%05lu", static_cast<unsigned long>(fixed / 100000),
                       static_cast<unsigned long>(fixed % 100000));
     }
-    elements.text(ElementId::Reading, value);
+    digits(value);
     elements.text(ElementId::Unit, unit);
     if (snapshot.applied.actualHz.valid())
         plot::Format::quantity(snapshot.applied.actualHz.value(), "Hz", applied, sizeof applied);

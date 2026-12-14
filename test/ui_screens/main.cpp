@@ -1119,6 +1119,22 @@ int main(int argc, char **argv) {
         output.status = DataStatus::Ok; output.applied.actualHz = {1000, 1};
         view.generator(output);
         shot(display);
+        // cutting-edge: the frequency digits in the DMM's Segment and Nixie faces (52 px, or the
+        // shared numerals where that does not fit), every label in its box (shot checks); then IBM again.
+        for (const auto face : {ui::MeterStyles::Segment, ui::MeterStyles::Nixie}) {
+            begin(face == ui::MeterStyles::Nixie ? "generator-nixie" : "generator-segment");
+            view.generatorFace(face);
+            view.generator(output);
+            const auto *drawn = lv_obj_get_style_text_font(view.element(ElementId::Reading), LV_PART_MAIN);
+            const auto *expected = ui::MeterStyles::reading(face, ui::GeneratorScreen::DigitsSize).fonts[0];
+            if (drawn != expected) {
+                std::printf("Generator digits FAILED: %s face not drawn in its 52 px font\n", ui::MeterStyles::faceName(face));
+                return 1;
+            }
+            shot(display);
+        }
+        view.generatorFace(ui::MeterStyles::Ibm);
+        view.generator(output);
         begin("generator-wave");
         ui::GeneratorEditor wave;
         wave.begin(output.requested, ui::GeneratorEditor::Page::Wave);
