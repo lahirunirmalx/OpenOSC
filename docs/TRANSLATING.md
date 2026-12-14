@@ -114,7 +114,7 @@ The STM32 application image chooses which languages it stores:
 
 | Build | Languages in the image |
 | --- | --- |
-| `pio run` | English, German, Chinese, Russian, Spanish, Ukrainian, French, Slovak, Italian, Korean, Dutch and Polish. The ZT703S flash limit requires `default_build: false` for Persian. |
+| `pio run` | English only on the `cutting-edge` branch: every other language is `default_build: false` so the Nixie digit fonts fit in the ZT703S flash. Upstream main builds English and eleven translations here. |
 | `OPENOSC_RELEASE_LANGUAGE=<code> pio run` | English and that language, as in the release. `fa` gives English + Persian. |
 | `OPENOSC_LANGUAGES=pl,fa pio run` | English and the listed languages, in menu order. Use this for development images with a group of languages that fits in flash. |
 

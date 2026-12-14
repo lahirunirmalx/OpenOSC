@@ -84,9 +84,9 @@ class Repository(unittest.TestCase):
         locales = i18n.load()
         default = i18n.build_locales({})
         codes = [locale.code for locale in default]
-        # Persian's shaped tables fit beside English alone (GitHub #493); every language stays validated.
-        self.assertEqual([locale.code for locale in locales if locale.code != "fa"], codes)
-        self.assertIn("pl", codes)
+        # cutting-edge: the default image is English alone, so the Nixie fonts fit; every language stays validated.
+        self.assertEqual(["en"], codes)
+        self.assertEqual(["en"], [locale.code for locale in locales if locale.default_build])
         self.assertIn("fa", [locale.code for locale in locales])
         self.assertEqual(list(i18n.render(default)[2]), [*codes, "en-XA"])
         self.assertEqual(["en", "fa"], [locale.code for locale in i18n.build_locales({"OPENOSC_RELEASE_LANGUAGE": "fa"})])

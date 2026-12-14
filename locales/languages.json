@@ -2,17 +2,17 @@
     "schema": 1,
     "languages": [
         {"code": "en", "complete": true},
-        {"code": "de", "complete": true},
-        {"code": "zh-CN", "complete": true},
-        {"code": "ru", "complete": true},
-        {"code": "es", "complete": true},
-        {"code": "uk", "complete": true},
-        {"code": "fr", "complete": true},
-        {"code": "sk", "complete": true},
-        {"code": "it", "complete": true},
-        {"code": "ko", "complete": true},
-        {"code": "nl", "complete": true},
-        {"code": "pl", "complete": true},
+        {"code": "de", "complete": true, "default_build": false},
+        {"code": "zh-CN", "complete": true, "default_build": false},
+        {"code": "ru", "complete": true, "default_build": false},
+        {"code": "es", "complete": true, "default_build": false},
+        {"code": "uk", "complete": true, "default_build": false},
+        {"code": "fr", "complete": true, "default_build": false},
+        {"code": "sk", "complete": true, "default_build": false},
+        {"code": "it", "complete": true, "default_build": false},
+        {"code": "ko", "complete": true, "default_build": false},
+        {"code": "nl", "complete": true, "default_build": false},
+        {"code": "pl", "complete": true, "default_build": false},
         {"code": "fa", "complete": true, "default_build": false}
     ]
 }
