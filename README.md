@@ -34,6 +34,64 @@ See the [menu shortcuts](docs/MENU_SHORTCUTS.md) for the current source tree.
 > so installing the official firmware replaces OpenOSC completely.
 > See [Going back to the stock firmware](#going-back-to-the-stock-firmware).
 
+## This branch: cutting-edge
+
+This is the `cutting-edge` branch of [lahirunirmalx/OpenOSC](https://github.com/lahirunirmalx/OpenOSC):
+upstream [bve/OpenOSC](https://github.com/bve/OpenOSC) `main` plus features that are not merged upstream
+yet. It follows upstream closely and may break at any time. Use the official releases for daily work.
+
+What it adds over upstream `main`:
+
+| Feature | Where | Status |
+| --- | --- | --- |
+| **Nixie digits face** for the DMM reading: glowing tube digits drawn over the dim stack of unlit cathodes, in 52, 64, 72 and 80 px | DMM: MENU > Base digits > Nixie | Proposed upstream in [#351](https://github.com/bve/OpenOSC/pull/351) |
+| **Generator frequency in the DMM's face**: with Base digits set to Segment or Nixie, the generator draws its set frequency in that face (52 px, or the standard numerals when the value is too wide). IBM and Mono keep the normal generator font | Generator screen | This branch only |
+| **English-only default image**: `pio run` builds English alone, so the Nixie fonts fit in flash | Build | This branch only (see below) |
+
+<table>
+  <tr>
+    <td><img src=".github/images/cutting-edge/nixie-dmm-amber.png" width="320" alt="DMM in the Nixie face with the amber palette: 12.347 V DC with MIN, MAX, AVG and the bar graph"></td>
+    <td><img src=".github/images/cutting-edge/nixie-dmm-large.png" width="320" alt="DMM large reading in the Nixie face: 12.344 V DC in 80 px tube digits"></td>
+  </tr>
+  <tr>
+    <td align="center">Nixie face, amber palette</td>
+    <td align="center">Nixie large reading (bar graph and statistics off)</td>
+  </tr>
+  <tr>
+    <td><img src=".github/images/cutting-edge/nixie-ohm-large.png" width="320" alt="DMM resistance in the Nixie face: 10.600 kilohms, large reading"></td>
+    <td><img src=".github/images/cutting-edge/nixie-dmm-stock.png" width="320" alt="DMM in the Nixie face with the stock dark theme: 12.347 V DC"></td>
+  </tr>
+  <tr>
+    <td align="center">Nixie, resistance</td>
+    <td align="center">Nixie with the stock theme</td>
+  </tr>
+  <tr>
+    <td><img src=".github/images/cutting-edge/nixie-generator.png" width="320" alt="Signal generator with the set frequency 1.00000 kHz in Nixie tube digits"></td>
+    <td></td>
+  </tr>
+  <tr>
+    <td align="center">Generator frequency in the Nixie face</td>
+    <td></td>
+  </tr>
+</table>
+
+The DMM screenshots come from the desktop emulator (`python3 scripts/emulator.py`); the amber ones use
+[`.github/images/cutting-edge/amber-theme.json`](.github/images/cutting-edge/amber-theme.json). The generator
+screenshot comes from `python3 scripts/test_ui_screens.py --screenshots`.
+
+**Languages on this branch.** Upstream's default image (English and eleven translations) already fills
+99.1% of the ZT703S flash, so the four Nixie fonts do not fit beside it. Here every translation is
+`default_build: false`, and `pio run` builds English only (76.4% of the ZT703S flash, 75.7% of the ZT706S).
+Every language is still validated and tested. To add languages to your image:
+
+```sh
+OPENOSC_LANGUAGES=de,pl pio run        # English plus the listed languages
+OPENOSC_RELEASE_LANGUAGE=de pio run    # English plus one language, as in the releases
+```
+
+[RetroGo](https://github.com/bve/OpenOSC-RetroGo) builds on top of this branch with
+`make OPENOSC=<path to this checkout> OPENOSC_REF=cutting-edge`.
+
 ## Screenshots
 
 Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T sweep in the current interface.
@@ -397,8 +455,8 @@ pinned in `platformio.ini` and installed automatically.
 pio run
 ```
 
-This builds both STM32 instruments with every language except Persian, which has its own English +
-Persian image ([Images and languages](docs/TRANSLATING.md#images-and-languages)). Use `python3 scripts/build_firmware.py` to
+This builds both STM32 instruments in English only on the `cutting-edge` branch (upstream: every language
+except Persian); see [Images and languages](docs/TRANSLATING.md#images-and-languages) to add languages. Use `python3 scripts/build_firmware.py` to
 stage the release or pre-release assets in `build/releases/vX.Y.Z/assets/` with a `SHA256SUMS` manifest
 next to that directory. The script stages these files.
 

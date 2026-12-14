@@ -1,0 +1,196 @@
+{
+  "schema": 1,
+  "palette_revision": 1,
+  "layout": "cards",
+  "plot": {
+    "mode": "yt",
+    "style": "vectors",
+    "grid": "full",
+    "math": "off",
+    "reduction": "peak",
+    "interpolation": "sinc",
+    "zoom": 1,
+    "zoom_out": 1,
+    "pan_ppb": 0,
+    "pan_permille": 0,
+    "persistence_ms": 150,
+    "averaging": 1,
+    "lock_trigger": true,
+    "show_trigger": true,
+    "show_zero": true,
+    "glow": true,
+    "peak_hold": false,
+    "show_scale": true,
+    "grid_brightness": 70,
+    "fft": {
+      "channel": 0,
+      "window": "hann",
+      "scale": "dbfs",
+      "remove_dc": true
+    },
+    "counter": {
+      "source": 0,
+      "average": 1,
+      "ppm": 0
+    },
+    "channels": [
+      {
+        "position_permille": 500,
+        "gain_percent": 100,
+        "width": 1,
+        "opacity": 255,
+        "visible": true,
+        "invert": false,
+        "trace_brightness": 100,
+        "grade": "off"
+      },
+      {
+        "position_permille": 500,
+        "gain_percent": 100,
+        "width": 1,
+        "opacity": 255,
+        "visible": true,
+        "invert": false,
+        "trace_brightness": 100,
+        "grade": "off"
+      }
+    ],
+    "cursors": {
+      "time": false,
+      "voltage": false,
+      "channel": 0,
+      "a_x": 250,
+      "b_x": 750,
+      "a_y": 250,
+      "b_y": 750
+    }
+  },
+  "colors": {
+    "background": "#0A0503",
+    "foreground": "#FF8A2E",
+    "accent": "#FFB066",
+    "grid": "#3A1D0C",
+    "channel1": "#FF7A1A",
+    "channel2": "#B48CFF",
+    "panel": "#1A0C05",
+    "muted": "#8C5A36",
+    "generator": "#FF5A2A",
+    "math": "#FFD27A",
+    "reference": "#7A4A2A",
+    "cursor": "#FFE2C4"
+  },
+  "scope": [
+    {
+      "id": "status",
+      "color": "#FF8A2E"
+    },
+    {
+      "id": "waveform",
+      "color": "#FF8A2E"
+    },
+    {
+      "id": "measurements",
+      "color": "#FF8A2E"
+    },
+    {
+      "id": "reading",
+      "color": "#FF8A2E"
+    },
+    {
+      "id": "unit",
+      "color": "#FFB066"
+    },
+    {
+      "id": "icon",
+      "color": "#FF8A2E"
+    },
+    {
+      "id": "parameters",
+      "color": "#FF7A1A"
+    },
+    {
+      "id": "details",
+      "color": "#C9773A"
+    },
+    {
+      "id": "preview",
+      "color": "#FF7A1A"
+    }
+  ],
+  "multimeter": [
+    {
+      "id": "status",
+      "color": "#FF8A2E"
+    },
+    {
+      "id": "waveform",
+      "color": "#FF8A2E"
+    },
+    {
+      "id": "measurements",
+      "color": "#FF8A2E"
+    },
+    {
+      "id": "reading",
+      "color": "#FF8A2E"
+    },
+    {
+      "id": "unit",
+      "color": "#FFB066"
+    },
+    {
+      "id": "icon",
+      "color": "#FF8A2E"
+    },
+    {
+      "id": "parameters",
+      "color": "#FF7A1A"
+    },
+    {
+      "id": "details",
+      "color": "#C9773A"
+    },
+    {
+      "id": "preview",
+      "color": "#FF7A1A"
+    }
+  ],
+  "generator": [
+    {
+      "id": "status",
+      "color": "#FF8A2E"
+    },
+    {
+      "id": "waveform",
+      "color": "#FF8A2E"
+    },
+    {
+      "id": "measurements",
+      "color": "#FF8A2E"
+    },
+    {
+      "id": "reading",
+      "color": "#FF8A2E"
+    },
+    {
+      "id": "unit",
+      "color": "#FFB066"
+    },
+    {
+      "id": "icon",
+      "color": "#FF8A2E"
+    },
+    {
+      "id": "parameters",
+      "color": "#FF7A1A"
+    },
+    {
+      "id": "details",
+      "color": "#C9773A"
+    },
+    {
+      "id": "preview",
+      "color": "#FF7A1A"
+    }
+  ]
+}
