@@ -6,7 +6,9 @@ namespace openosc::plot {
 constexpr unsigned MaximumWidth = 320, MaximumHeight = 240, MaximumXYPoints = 640;
 constexpr int16_t Missing = -32768;
 constexpr uint16_t InfinitePersistence=65535;
-enum class Mode : uint8_t { Time, XY, Spectrum, SpectrumOverlay };
+// Waterfall (GitHub #571): the FFT's history, one row per record. The values are stored and listed
+// in this order: a new view goes last.
+enum class Mode : uint8_t { Time, XY, Spectrum, SpectrumOverlay, Waterfall };
 enum class Style : uint8_t { Vectors, Points, Envelope };
 enum class Grid : uint8_t { Full, Major, Axes, None };
 enum class Math : uint8_t { Off, Add, Subtract };
@@ -125,12 +127,14 @@ struct Options {
     // held view shows what RUN will use. 0: the record's own. View only, never the record's metadata.
     uint64_t heldTimebaseNs = 0;
     bool centerHeldTrigger = false; // View-only override of a held record's original pretrigger.
-    // Square divisions, 10 x 5 at whole pixels (centred in the plot). False keeps the 10 x 8 grid.
+    // Square divisions, 10 x 6 at whole pixels (centred in the plot). False keeps the 10 x 8 grid.
     bool squareGrid = false;
     CounterOptions counter;
     MathView mathView;
     bool usesSquareGrid() const { return squareGrid; }
-    bool showsSpectrum() const { return mode == Mode::Spectrum || mode == Mode::SpectrumOverlay; }
+    bool showsSpectrum() const { return mode == Mode::Spectrum || mode == Mode::SpectrumOverlay || mode == Mode::Waterfall; }
+    // A view of the FFT alone: no time traces, markers or time-domain history.
+    bool spectrumOnly() const { return mode == Mode::Spectrum || mode == Mode::Waterfall; }
     bool showsMath() const { return math != Math::Off && (mode == Mode::Time || mode == Mode::SpectrumOverlay); }
     // Auto follows Persistence, with a one-second default when Persistence is off.
     static constexpr uint16_t DensityHistoryMs = 1000;
@@ -144,6 +148,8 @@ struct Options {
     bool graded() const { return (mode == Mode::Time || mode == Mode::SpectrumOverlay) && (channels[0].graded() || channels[1].graded()); }
     bool valid() const;
     bool sameTransform(const Options &other) const;
+    // The waterfall's rows stay valid: the same transform, scale and shown bins (GitHub #571).
+    bool sameWaterfall(const Options &other) const;
     // What HOLD may change to explore one record; a new capture starts from `saved` again.
     void restoreHeldView(const Options &saved);
 };
