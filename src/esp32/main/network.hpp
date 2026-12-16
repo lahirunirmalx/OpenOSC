@@ -95,5 +95,9 @@ private:
     char apPassword_[PasswordBytes + 1]{};
     wifi_ap_record_t networks_[Networks]{};
     int listener_ = -1, client_ = -1, dns_ = -1;
+    // The raw SCPI client's first bytes, held until they cannot be a browser's (http::opening).
+    uint8_t opening_[8]{};
+    uint8_t openingSize_ = 0;
+    bool screened_ = false;
 };
 }

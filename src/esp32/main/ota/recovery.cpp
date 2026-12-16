@@ -153,8 +153,10 @@ private:
         ota::restartOnNetwork();
     }
     esp_err_t handle(httpd_req_t *req) {
-        if (req->method == HTTP_GET)
+        if (req->method == HTTP_GET) {
+            if (!httpOwnHost(req)) return httpRedirectHome(req); // As the application's portal.
             return std::strcmp(req->uri, "/") ? ota::updateStatus(req, "recovery") : recoveryPage(req, unsafeTable_);
+        }
         if (!httpSameOrigin(req)) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid origin.");
         if (unsafeTable_) return recoveryPage(req, true);
         if (busy_.exchange(true)) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Update already in progress.");

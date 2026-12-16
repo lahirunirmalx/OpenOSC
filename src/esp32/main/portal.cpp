@@ -95,6 +95,9 @@ esp_err_t Portal::redirect(httpd_req_t *req, httpd_err_code_t) {
 }
 esp_err_t Portal::serve(httpd_req_t *req) {
     if (req->method == HTTP_GET) {
+        // Under another name (a foreign site resolved to this address, the access point's catch-all
+        // DNS) no page is served: the browser goes on to the module's own address.
+        if (!httpOwnHost(req)) return httpRedirectHome(req);
 #if OPENOSC_PANEL_BUNDLE
         const std::string_view uri(req->uri);
         const auto path = uri.substr(0, uri.find('?'));

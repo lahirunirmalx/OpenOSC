@@ -7,6 +7,7 @@
 #include <fcntl.h>
 #include <sys/time.h>
 #include "bootloader_random.h"
+#include "http_host.hpp"
 #include "network_identity.hpp"
 #include "wifi_settings.hpp"
 #include "esp_log.h"
@@ -358,11 +359,31 @@ void Network::serveTcp(uint32_t now) {
     if (client_ < 0 && listener_ >= 0) {
         client_ = accept(listener_, nullptr, nullptr);
         if (client_ >= 0 && (fcntl(client_, F_SETFL, O_NONBLOCK) != 0 || !bridge_.open(Owner::Tcp, now))) release(client_);
-        if (client_ >= 0) configureClientSocket(client_);
+        if (client_ >= 0) {
+            configureClientSocket(client_);
+            openingSize_ = 0;
+            screened_ = debug_; // The SWD probe has its own opening (the DAP magic).
+        }
     }
     if (client_ < 0) return;
     if (!bridge_.active(Owner::Tcp)) { release(client_); return; }
     const auto drop = [&] { bridge_.close(Owner::Tcp); release(client_); };
+    // Any page can make a browser open this port, and the lines of that request's body (or text in a
+    // TLS hello) would run as SCPI: the WebSocket's origin check does not cover it. A raw SCPI client
+    // never opens as a browser does (http::opening): one that does is dropped before a byte of it
+    // reaches the instrument.
+    if (!screened_) {
+        static_assert(sizeof opening_ == http::OpeningBytes);
+        if (bridge_.space(Owner::Tcp) < sizeof opening_) return;
+        const int got = recv(client_, opening_ + openingSize_, sizeof opening_ - openingSize_, MSG_DONTWAIT);
+        if (!got || (got < 0 && !retry())) { drop(); return; }
+        if (got < 0) return;
+        openingSize_ = uint8_t(openingSize_ + got);
+        const auto kind = http::opening(opening_, openingSize_);
+        if (kind == http::Opening::Undecided) return; // A method's first letters so far: no whole command yet.
+        if (kind == http::Opening::Browser || bridge_.input(Owner::Tcp, opening_, openingSize_, now) != openingSize_) { drop(); return; }
+        screened_ = true;
+    }
     uint8_t bytes[512];
     const auto capacity = std::min(sizeof bytes, bridge_.space(Owner::Tcp));
     if (capacity) {
