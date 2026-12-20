@@ -89,8 +89,9 @@ OPENOSC_LANGUAGES=de,pl pio run        # English plus the listed languages
 OPENOSC_RELEASE_LANGUAGE=de pio run    # English plus one language, as in the releases
 ```
 
-[RetroGo](https://github.com/bve/OpenOSC-RetroGo) builds on top of this branch with
-`make OPENOSC=<path to this checkout> OPENOSC_REF=cutting-edge`.
+[RetroGo](https://github.com/bve/OpenOSC-RetroGo) no longer fits on this branch: RetroGo leaves
+OpenOSC 1,440,768 bytes of flash, and with the Nixie fonts the ZT703S image is about 22 KB over.
+Use upstream `main` or a RetroGo release for games.
 
 ## Features
 
