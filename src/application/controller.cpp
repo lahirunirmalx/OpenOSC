@@ -48,11 +48,16 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
 [[gnu::noinline]] void ApplicationController::bootNotice(const PreferencesResult &applied) {
     char result[112]; applied.text(result,sizeof result);
     if (bootStart_.notice != TextId::Count) view_.notify(Tooltip::Critical, tr(bootStart_.notice), Board::milliseconds());
+    else if (fs_.readOnly()) view_.notify(Tooltip::Critical, tr(TextId::MsgCheckFatRecovery), Board::milliseconds());
     else if (!applied.ok()) view_.notify(Tooltip::Critical, result,Board::milliseconds());
     else if (preferences_.error()) view_.notify(Tooltip::Critical, preferences_.error(), Board::milliseconds());
     else if (preferences_.repaired() && preferences_.restored()) view_.notify(Tooltip::Critical, tr(TextId::MsgBadSettingsArchivedBackupCopyRestored), Board::milliseconds());
     else if (preferences_.repaired()) view_.notify(Tooltip::Critical, tr(TextId::MsgBadSettingsArchivedDefaultsWritten), Board::milliseconds());
     else if (preferences_.restored()) view_.notify(Tooltip::Critical, tr(TextId::MsgSettingsRestoredFromABackupCopy), Board::milliseconds());
+    else if (*preferences_.awgFile() && !data_.generator().arbitrarySamples()) {
+        i18n::format<TextId::AwgRestoreFailed>(result, sizeof result, preferences_.awgFile());
+        view_.notify(Tooltip::Critical, result, Board::milliseconds());
+    }
     else if (fontsNotice_) view_.notify(Tooltip::Critical, tr(TextId::MsgLanguageFontsMissing), Board::milliseconds());
     else if (const char *theme = ThemeNotice::text(themes_)) view_.notify(Tooltip::Critical, theme, Board::milliseconds());
     else if (themes_.error()) view_.notify(Tooltip::Critical, themes_.error(), Board::milliseconds());
@@ -487,7 +492,8 @@ void ApplicationController::store(uint32_t now) {
     if (!pending) { saveProblem_ = saveWarned_ = nullptr; saveCheckedAt_ = now - 60000; saveWarnedAt_ = now - 600000; }
     else if (opened || int32_t(now - saveCheckedAt_) >= 60000) {
         saveCheckedAt_ = now;
-        saveProblem_ = !fs_.mounted() ? tr(TextId::MsgNoStorageSettingsWillNotSave) : !fs_.refreshFree() ? tr(TextId::MsgStorageErrorSettingsMayNotSave)
+        saveProblem_ = fs_.readOnly() ? tr(TextId::MsgCheckFatRecovery)
+                     : !fs_.mounted() ? tr(TextId::MsgNoStorageSettingsWillNotSave) : !fs_.refreshFree() ? tr(TextId::MsgStorageErrorSettingsMayNotSave)
                      : fs_.freeBytes() < 16384 ? tr(TextId::MsgStorageFullSettingsWillNotSave) : nullptr;
     }
     if (uiReady_ && state_.settingsOpen && !settingsMenu_.information() && (saveProblem_ != before || pending != saveShownPending_))
