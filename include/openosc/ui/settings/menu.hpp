@@ -27,6 +27,7 @@ enum class SettingsAction : uint8_t {
     Captures, ClearCaptures, // Settings > Files & USB > Waveforms and Clear waveforms (GitHub #186).
     Companion,
     KeepScopeZoom, InvertScaleKeys,
+    ScaleSteps, // Settings > Keys & tips > Scope shortcuts > V/div steps (GitHub #649): 1-2-5 or all.
     AutoOffset, // Settings > Display > Scope shortcuts > AUTO vertical offset (GitHub #348): Auto or Keep 0 V.
     GeneratorReference, // Settings > Device > Power > 1 kHz reference (GitHub #362): the automatic probe-compensation square.
     Language, // Settings > Language: the user interface's language (i18n), in each language's own name.
@@ -38,7 +39,7 @@ enum class SettingsAction : uint8_t {
     F1Hold, F2Hold, F3Hold, F4Hold, // ScopeKeys::Function order.
     // Keys & tips > Key guide: each key tapped, then held, in KeyGuide's row order (read only).
     GuideF1, GuideF1Hold, GuideF2, GuideF2Hold, GuideF3, GuideF3Hold, GuideF4, GuideF4Hold, GuideMode, GuideModeHold,
-    GuideMenu, GuideMenuHold, GuideHold, GuideHoldHold, GuideRel, GuideRelHold, GuideAuto, GuideAutoHold,
+    GuideMenu, GuideMenuHold, GuideHold, GuideHoldHold, GuideRel, GuideRelHold, GuideAuto, GuideAutoHold, GuideHoldMode,
     ClearCsvLogs, ClearSessions, ChannelMenuCycle,
     BatteryColor // Settings > Display > Battery color (GitHub #502): Default or a named colour.
 };

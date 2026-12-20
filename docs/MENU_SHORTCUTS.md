@@ -3,6 +3,12 @@
 Hold **MENU** to open **Settings**. Choose **Keys & tips → Key guide** to see what
 each key does in the active instrument, including long presses and your assigned shortcuts.
 
+Tap **MODE** to switch between Scope and DMM. Hold **MODE** to open GEN.
+From GEN, tap for Scope or hold for DMM.
+
+Press **HOLD + MODE** together on the Scope or DMM screen to open
+[Recorder](RECORDER.md). It plots a measurement over time and can save it as CSV.
+
 Under **Settings → Display → Status bar**, set **Battery** to volts or percent.
 **Battery color** changes the digits in all three instruments. **Default** uses
 the screen's usual color. The low-battery warning keeps its alert color.
@@ -26,11 +32,24 @@ Press **MENU** with Scale or Position selected to edit the channel. With Trigger
 **MENU** opens the trigger controls. **F4** opens **Analyze** from the standard waveform view.
 When cursors are active, **F4** selects a cursor line and **MENU** opens Analyze from that line.
 
-With **Position** selected, use **Left** and **Right** to pan the trace. On a
-time trace, **D** keeps showing the same delay as the horizontal position
-pop-up. Negative values show an earlier part of the record, positive values a
-later part. **D 0** means the original view, even if the trigger was set away
-from the center.
+With **Scale** selected, **Up** and **Down** step through the standard
+1–2–5 V/div sequence. To include 40 mV/div and 2.5 V/div (400 mV/div and
+25 V/div with a ×10 probe), hold **MENU** and choose **Keys & tips → Scope
+shortcuts → V/div steps → All**. Both ranges remain available in the channel
+menu and through SCPI.
+
+With **Position** selected, use **Left** and **Right** to pan the trace.
+**D** shows the time offset from the original view. Negative values indicate
+an earlier part of the record and positive values a later part. Under
+**Analyze → Display → Zoom & pan → Delay label (D)**, choose **Auto** (default)
+to show the label only while shifted, **Off** to hide it, or **Always on**
+to show **D 0** in the original view. The trigger can be off center at **D 0**.
+
+To see individual samples, select **Analyze → Display → Trace → Trace style →
+Points** and zoom in until the samples are separated. Each dot marks a captured
+sample at its time position. Choose **Vectors** to connect samples using the
+selected interpolation. When several samples share a column, the sample
+reduction setting still applies.
 
 | Task | Path from Analyze |
 | --- | --- |
