@@ -46,7 +46,6 @@ What it adds over upstream `main`:
 | --- | --- | --- |
 | **Nixie digits face** for the DMM reading: glowing tube digits drawn over the dim stack of unlit cathodes, in 52, 64, 72 and 80 px | DMM: MENU > Base digits > Nixie | Proposed upstream in [#351](https://github.com/bve/OpenOSC/pull/351) |
 | **Generator frequency in the DMM's face**: with Base digits set to Segment or Nixie, the generator draws its set frequency in that face (52 px, or the standard numerals when the value is too wide). IBM and Mono keep the normal generator font | Generator screen | This branch only |
-| **English-only default image**: `pio run` builds English alone, so the Nixie fonts fit in flash | Build | This branch only (see below) |
 
 <table>
   <tr>
@@ -79,10 +78,9 @@ The DMM screenshots come from the desktop emulator (`python3 scripts/emulator.py
 [`.github/images/cutting-edge/amber-theme.json`](.github/images/cutting-edge/amber-theme.json). The generator
 screenshot comes from `python3 scripts/test_ui_screens.py --screenshots`.
 
-**Languages on this branch.** Upstream's default image (English and eleven translations) already fills
-99.1% of the ZT703S flash, so the four Nixie fonts do not fit beside it. Here every translation is
-`default_build: false`, and `pio run` builds English only (76.4% of the ZT703S flash, 75.7% of the ZT706S).
-Every language is still validated and tested. To add languages to your image:
+**Languages.** As on upstream `main`, `pio run` builds English only. With the four Nixie fonts the
+image uses 81.7% of the ZT703S flash and 80.9% of the ZT706S. Every language is still validated and
+tested. To add languages to your image:
 
 ```sh
 OPENOSC_LANGUAGES=de,pl pio run        # English plus the listed languages
@@ -90,8 +88,8 @@ OPENOSC_RELEASE_LANGUAGE=de pio run    # English plus one language, as in the re
 ```
 
 [RetroGo](https://github.com/bve/OpenOSC-RetroGo) no longer fits on this branch: RetroGo leaves
-OpenOSC 1,440,768 bytes of flash, and with the Nixie fonts the ZT703S image is about 22 KB over.
-Use upstream `main` or a RetroGo release for games.
+OpenOSC 1,440,768 bytes of flash, and with the Nixie fonts the ZT703S image is 1,499,072 bytes.
+Use a RetroGo release for games.
 
 ## Features
 
@@ -126,7 +124,7 @@ OpenOSC keeps the factory bootloader and factory calibration intact. [Return to 
 
 ## Building
 
-Run `pio run` from the repository root with [PlatformIO](https://platformio.org/). See [Building](https://github.com/bve/OpenOSC/wiki/Building) for targets and outputs, [Translating](docs/TRANSLATING.md) for languages (on `cutting-edge`, `pio run` builds English only; add languages with `OPENOSC_LANGUAGES=de,fr pio run`) and [Architecture](https://github.com/bve/OpenOSC/wiki/Architecture-Overview) for the source layout.
+Run `pio run` from the repository root with [PlatformIO](https://platformio.org/). See [Building](https://github.com/bve/OpenOSC/wiki/Building) for targets and outputs, [Translating](docs/TRANSLATING.md) for languages and [Architecture](https://github.com/bve/OpenOSC/wiki/Architecture-Overview) for the source layout.
 
 ## Contributing
 
