@@ -44,7 +44,7 @@ What it adds over upstream `main`:
 
 | Feature | Where | Status |
 | --- | --- | --- |
-| **Nixie face as real tube digits** for the DMM reading: thin glowing cathode wires drawn over the dim stack of the tube's ten unlit cathodes, in 52, 64, 72 and 80 px. It replaces the stroke-drawn Nixie that upstream added in 0.24.4; Panaplex is upstream's | DMM: MENU > Measurement > Appearance > Base digits > Nixie | Proposed upstream as a draft pull request from `feat/nixie-cathode-stack` |
+| **Nixie face as real tube digits** for the DMM reading: thin glowing cathode wires drawn over the dim stack of the tube's ten unlit cathodes, in 52, 64, 72 and 80 px. It replaces the stroke-drawn Nixie that upstream added in 0.24.4; Panaplex is upstream's | DMM: MENU > Measurement > Appearance > Base digits > Nixie | Proposed upstream in [#776](https://github.com/bve/OpenOSC/pull/776) |
 | **Generator frequency in the DMM's face**: with Base digits set to Segment or Nixie, the generator draws its set frequency in that face where its 52 px line fits the digits' row. Upstream's current generator layout has a shorter row, so the standard numerals show for now | Generator screen | This branch only |
 
 <table>
