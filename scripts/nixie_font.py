@@ -8,14 +8,20 @@ Each digit is a thin cathode stroke in the style of IN-12/IN-14 tubes, with a so
 4 bpp alpha around it. The metrics are the Segment face's at each size (line height, base line, the
 advances of digits, '.' and ','), so MeterReading::showRow lays both faces out alike. Every glyph stays
 inside its advance cell and its line box: the reading label is sized to exactly that and clips the rest.
+'+' and '~' are the indicator tube's marks, as wide as the minus.
 
-U+E000 is the unlit cathode stack: all ten digits overlaid, stroke only. MeterReading draws it behind each
+U+E000 is the unlit cathode stack: all ten digits overlaid, stroke only. NixieDigits draws it behind each
 lit digit (dimmed) when the reading uses this face.
+
+The bitmaps are stored as LVGL RLE (LV_USE_FONT_COMPRESSED), like the other reading faces.
 """
 import argparse
 import math
 from pathlib import Path
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from compress_dmm_fonts import decode, encode  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "src/ui/fonts"
@@ -24,7 +30,7 @@ OUTPUT = ROOT / "src/ui/fonts"
 # for the advances, and the digit height in px (the box above the base line).
 SIZES = {80: (72, 8, 680, 260, 58), 72: (65, 7, 612, 234, 52), 64: (58, 6, 544, 208, 49), 52: (47, 5, 432, 192, 40)}
 GHOST = 0xE000
-CODES = [0x20, 0x2B, 0x2C, 0x2D, 0x2E, *range(0x30, 0x3A), 0x4C, 0x4F, 0x2212, GHOST]
+CODES = [0x20, 0x2B, 0x2C, 0x2D, 0x2E, *range(0x30, 0x3A), 0x4C, 0x4F, 0x7E, 0x2212, GHOST]
 
 
 def arc(cx, cy, rx, ry, start, end, steps=48):
@@ -61,6 +67,7 @@ SIGNS = {
     "+": [[(0.12, 0.5), (0.88, 0.5)], [(0.5, 0.12), (0.5, 0.88)]],
     "L": [[(0.08, 1.0), (0.08, 0.0), (0.92, 0.0)]],
     "O": [arc(0.5, 0.5, 0.5, 0.5, 0, 360, 72)],
+    "~": [[(0.12 + 0.76 * i / 32, 0.5 - 0.2 * math.sin(2 * math.pi * i / 32)) for i in range(33)]],
 }
 
 
@@ -151,7 +158,7 @@ def glyph(code, size):
 def emit(size):
     line_height, base_line, digit_adv, point_adv, _ = SIZES[size]
     out = ["/*******************************************************************************",
-           f" * Size: {size} px, Bpp: 4. Nixie tube digits drawn by scripts/nixie_font.py (no font file).",
+           f" * Size: {size} px, Bpp: 4, LVGL RLE. Nixie tube digits drawn by scripts/nixie_font.py (no font file).",
            " ******************************************************************************/",
            '#include "lvgl.h"', "", "static LV_ATTRIBUTE_LARGE_CONST const uint8_t glyph_bitmap[] = {"]
     dsc = ["    {.bitmap_index = 0, .adv_w = 0, .box_w = 0, .box_h = 0, .ofs_x = 0, .ofs_y = 0} /* id = 0 reserved */"]
@@ -159,15 +166,17 @@ def emit(size):
     for code in CODES:
         rows, w, h, ox, oy = glyph(code, size)
         out.append(f"    /* U+{code:04X} */")
-        nibbles = [v for r in rows for v in r]
-        if len(nibbles) % 2:
-            nibbles.append(0)
-        data = [nibbles[i] << 4 | nibbles[i + 1] for i in range(0, len(nibbles), 2)]
+        pixels = [v for r in rows for v in r]
+        data = encode(pixels, w, h) if pixels else b""
+        if decode(data, w, h) != pixels:
+            raise ValueError(f"U+{code:04X} at {size} px does not survive the RLE")
         for i in range(0, len(data), 16):
             out.append("    " + " ".join(f"0x{b:02x}," for b in data[i:i + 16]))
         adv = point_adv if chr(code) in ".," else digit_adv
         dsc.append(f"    {{.bitmap_index = {index}, .adv_w = {adv}, .box_w = {w}, .box_h = {h}, .ofs_x = {ox}, .ofs_y = {oy}}}")
         index += len(data)
+    out.append("    0x00,")  # LVGL's bit reader may read one byte past the last glyph.
+    index += 1
     out += ["};", "", "static const lv_font_fmt_txt_glyph_dsc_t glyph_dsc[] = {", ",\n".join(dsc), "};", ""]
     offsets = ", ".join(f"0x{c - 0x20:x}" for c in CODES)
     span = CODES[-1] - 0x20 + 1
@@ -177,7 +186,7 @@ def emit(size):
             f".glyph_id_ofs_list = NULL, .list_length = {len(CODES)}, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY}}", "};", "",
             "static const lv_font_fmt_txt_dsc_t font_dsc = {",
             "    .glyph_bitmap = glyph_bitmap, .glyph_dsc = glyph_dsc, .cmaps = cmaps, .kern_dsc = NULL,",
-            "    .kern_scale = 0, .cmap_num = 1, .bpp = 4, .kern_classes = 0, .bitmap_format = 0,", "};", "",
+            "    .kern_scale = 0, .cmap_num = 1, .bpp = 4, .kern_classes = 0, .bitmap_format = 1,", "};", "",
             f"const lv_font_t openosc_nixie_{size} = {{",
             "    .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,",
             f"    .line_height = {line_height}, .base_line = {base_line}, .subpx = LV_FONT_SUBPX_NONE,",

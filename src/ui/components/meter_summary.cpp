@@ -235,7 +235,7 @@ void MeterSummary::visible(bool value) {
 }
 void MeterSummary::update(const dmm::Result &result, const dmm::Statistics *statistics, uint32_t accent,
                           double reference, bool relative, bool peerRelative, const char *charge, const char *primaryUnit,
-                          const dmm::Result *gauge, bool showDbm, const char *secondaryRight) {
+                          const dmm::Result *gauge, unsigned dbmOhms, const char *secondaryRight) {
     const double offset = relative ? reference : 0;
     if (const auto resolution = dmm::Resolution::of(result); resolution.valid()) {
         resolution_ = resolution;
@@ -243,14 +243,14 @@ void MeterSummary::update(const dmm::Result &result, const dmm::Statistics *stat
     }
     char frequency[sizeof result.secondaryText + 1];
     bool changed = Elements::setText(secondary_, secondaryLabel(result, charge, frequency, sizeof frequency));
-    char power[32] = "";
+    char power[40] = "";
     double dbm;
     if (secondaryRight && *secondaryRight) {
         std::snprintf(power, sizeof power, "%s", secondaryRight);
-    } else if (showDbm && !relative && !peerRelative && dmm::Functions::voltageDbm(result, dbm)) {
+    } else if (dbmOhms && !relative && !peerRelative && dmm::Functions::voltageDbm(result, dbmOhms, dbm)) {
         char number[16];
         if (Decimal::fixed(dbm, 2, number, sizeof number))
-            std::snprintf(power, sizeof power, "%s dBm @%uΩ", number, dmm::Functions::DbmReferenceOhms);
+            std::snprintf(power, sizeof power, "%s dBm @%uΩ", number, dbmOhms);
     }
     changed |= Elements::setText(dbm_, power);
     if (relative) {
@@ -266,9 +266,9 @@ void MeterSummary::update(const dmm::Result &result, const dmm::Statistics *stat
     const auto &rangeReading = gauge ? *gauge : result;
     const bool temperature = rangeReading.primary.quantity == Quantity::Temperature;
     if (temperature) changed |= Elements::setText(reference_, tr(TextId::Temperature));
-    else if (const auto *range = dmm::Ranges::current(rangeReading)) {
+    else if (const double fullScale = dmm::Ranges::fullScale(rangeReading); fullScale > 0) {
         char value[32];
-        spaced(range->maximumSi, rangeReading.primary.quantity, value, sizeof value);
+        spaced(fullScale, rangeReading.primary.quantity, value, sizeof value);
         changed |= Elements::setText(reference_, value); // "6.6 V" after AUTO / MANUAL.
     } else changed |= Elements::setText(reference_, "");
     changed |= Elements::setText(range_, temperature ? "" : tr(rangeReading.range == dmm::RangeMode::Auto ? TextId::RangeAuto

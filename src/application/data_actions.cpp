@@ -26,7 +26,7 @@ bool ApplicationController::meterTemperatureSettings(dmm::TemperatureSettings se
     if (!settings.valid()) return false;
     if (settings == prefs_.meter.temperature) return true;
     prefs_.meter.temperature = settings;
-    data_.meter().configureTemperature(settings, data_.nowUs());
+    data_.configureMeterTemperature(settings);
     changed(now);
     dataRefresh_ = true;
     return true;
@@ -50,8 +50,9 @@ PreferencesResult ApplicationController::applyDataPreferences() {
     result.generator = data_.generator().configure(InstrumentState::generator(prefs_));
     if (result.generator) InstrumentState::capture(data_.generator().settings(),prefs_);
     result.meterRequested = data_.meterEnabled();
-    data_.meter().configureTemperature(prefs_.meter.temperature, data_.nowUs());
+    data_.configureMeterTemperature(prefs_.meter.temperature);
     data_.meter().configureCurrentLoop(prefs_.meter.currentLoop);
+    data_.meter().configureClamp(prefs_.meter.clamp);
     if (result.meterRequested) {
         result.meter = selectSavedMeterFunction();
         meterRestore_.arm(result.meter);
@@ -358,6 +359,7 @@ bool ApplicationController::applyGenerator(const generator::Settings &settings, 
     case Panel::ScopeLayout: scopeLayoutKeys(keys, now); break;
     case Panel::GeneratorLayout: generatorLayoutKeys(keys, now); break;
     case Panel::ScopeColors: scopeColorsKeys(keys, now); break;
+    case Panel::Themes: themeKeys(keys, now); break;
     case Panel::Channel:
     case Panel::Acquisition: scopeEditorKeys(keys, now); break;
     case Panel::Measurements: measurementKeys(keys, now); break;

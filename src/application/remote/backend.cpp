@@ -155,7 +155,7 @@ const dmm::Result &InstrumentBackend::meter() const {
 }
 dmm::Function InstrumentBackend::meterFunction() const {
     const auto &session = application_.data_.meter();
-    return session.functionOf(session.displayed());
+    return session.reported(session.displayed());
 }
 DataStatus InstrumentBackend::meterStatus() const { return application_.data_.meter().status(application_.data_.nowUs(),2000000); }
 bool InstrumentBackend::selectFunction(dmm::Function f) {
@@ -279,9 +279,8 @@ int InstrumentBackend::coreMhz(uint32_t mhz) {
     uint32_t mode = 0;
     while (mode < RunModeCount && RunModes[mode].coreHz != mhz * 1000000ULL) ++mode;
     if (mode == RunModeCount) return -224; // Only the profiles of the Settings menu.
-    if (!RemoteClock::allowed(mode, application_.remote_)) return -221; // Remote keeps the USB profile.
     if (application_.bodeOwns()) return -221; // The generator and the capture are the sweep's (the DAC's clock too).
-    switch (application_.changeRunMode(mode, Board::milliseconds(), RemoteClock::persists(application_.remote_)).outcome) {
+    switch (application_.changeRunMode(mode, Board::milliseconds()).outcome) {
     case RunModeSwitch::Outcome::Applied:
     case RunModeSwitch::Outcome::Unchanged: return 0;
     case RunModeSwitch::Outcome::Refused: return -221;    // Busy: nothing changed.
@@ -611,8 +610,8 @@ bool InstrumentBackend::frameKey(char *out, size_t capacity) const {
 // export of the workspace: this session keeps only the ticket.
 bool InstrumentBackend::decodeReport(scpi::DecodeReport &r) const {
     static constexpr const char *statuses[] = {"idle", "decoding", "done", "cancelled", "no_scale", "out_of_range", "channel_off",
-                                               "unsupported", "timing", "ac_coupled"};
-    static_assert(std::size(statuses) == unsigned(decoding::DecodeStatus::Coupling) + 1);
+                                               "unsupported", "timing", "ac_coupled", "probe_types"};
+    static_assert(std::size(statuses) == unsigned(decoding::DecodeStatus::ProbeTypes) + 1);
     const auto protocol = scpi::decodeProtocolName;
     const auto &d = application_.prefs_.scope.decoder;
     r.enabled = d.enabled;

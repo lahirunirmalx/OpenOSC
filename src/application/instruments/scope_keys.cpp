@@ -67,7 +67,7 @@ void ApplicationController::setScopeFocus(plot::Focus focus) {
     focus_ = focus;
     if (focus != plot::Focus::Scale) scaleRepeat_.reset();
     if (focus != plot::Focus::Scale && focus != plot::Focus::Position) mathSelected_ = false;
-    view_.waveform().cursorFocus(focus == plot::Focus::Cursor ? cursors_.line() : plot::CursorLine::None);
+    view_.cursorFocus(focus == plot::Focus::Cursor ? cursors_.line() : plot::CursorLine::None);
     view_.scopeContext(selectedChannel_, focus_, prefs_.panReverse != 0, mathSelected_);
 }
 void ApplicationController::cycleScopeTrace(plot::Focus focus) {
@@ -99,7 +99,7 @@ void ApplicationController::enterCursors(uint32_t now) {
     auto cursors = view_.waveform().options().cursors;
     if (!cursors.time && !cursors.voltage) cursors.time = cursors.voltage = true;
     cursors.channel = channelShown(selectedChannel_) ? selectedChannel_ : selectedChannel_ ^ 1;
-    view_.waveform().cursorLines(cursors);
+    view_.cursorLines(cursors);
     cursors_.enter(cursors);
     setScopeFocus(plot::Focus::Cursor);
     queuePlotSave(now);
@@ -110,7 +110,7 @@ void ApplicationController::moveCursor(uint32_t keys, uint32_t now, bool fine) {
     const auto moved = cursors_.move(cursors, axis(keys, Keypad::Left, Keypad::Right),
                                      axis(keys, Keypad::Up, Keypad::Down), fine, view.width, view.height);
     if (moved == plot::CursorLine::None) return;
-    view_.waveform().cursorLines(cursors);
+    view_.cursorLines(cursors);
     queuePlotSave(now);
     if (scopeAdjustmentsEnabled()) scopeCursorAdjustment(moved, now);
 }
@@ -178,35 +178,35 @@ int ApplicationController::triggerStep(int direction, bool fine) {
 // and RUN keeps it; the record's metadata, lease and capture are untouched. FFT keeps its own axis.
 // Issue #93: so is each channel's V/div (its range and probe, F1 Up/Down, the Channel menu, a host),
 // for a calibrated record (an uncalibrated one has no volts to rescale: the change stays pending).
-// Issue #725: a running capture may take seconds to bring its first record at a new time/div (Normal or
-// Single waiting, a slow Auto). Until then a finite record on show follows the time/div too, with the
-// zoom kept; its V/div stays its own, marked as pending. `record`: the one the view shows, or a new one
-// just before its projection, which then needs no second one.
+// Issues #725, #743: a running capture may take seconds to bring its first record at a new time/div or
+// V/div (Normal or Single waiting, a slow Auto). Until then a finite record on show follows both too, with
+// the zoom kept. `record`: the one the view shows, or a new one just before its projection, which then
+// needs no second one.
 void ApplicationController::followNextCapture(const scope::FrameMetadata &record) {
     const auto &model = view_.waveform().model();
     const auto &request = data_.scopeRequest();
     const auto &next = data_.scopeMetadata();
     const auto &current = view_.waveform().options();
     const bool held = data_.scopeHeld() && model.hasFrame() && !current.spectrumOnly();
-    const bool live = !data_.scopeHeld() && !autoBusy() && !request.rolling() && !record.rolling && current.timeView();
+    const bool live = !data_.scopeHeld() && !autoBusy() && !data_.zeroBusy() && !request.rolling() && !record.rolling && current.timeView();
     const uint64_t timebase = (held || live) && record.timebaseNs && request.timebaseNs != record.timebaseNs ? request.timebaseNs : 0;
     const bool time = timebase != current.heldTimebaseNs;
-    if (!held && !time && !current.channels[0].heldMillivoltsAtTip && !current.channels[1].heldMillivoltsAtTip)
-        return;
-    auto options = current;
-    options.heldTimebaseNs = timebase;
-    bool scales = false;
+    float millivolts[2]{};
     for (unsigned c = 0; c < 2; ++c) {
         const auto &own = record.channels[c];
         const auto &target = next.channels[c];
-        const bool differs = held && own.enabled && own.calibrated &&
+        // Only within one probe type (GitHub #324): a record in volts never takes an ampere scale. It keeps
+        // its own, and the card shows the next one as pending.
+        if ((held || live) && own.enabled && own.calibrated && target.probeKind == own.probeKind &&
             (target.millivoltsPerDivision != own.millivoltsPerDivision || target.probeNumerator != own.probeNumerator ||
-             target.probeDenominator != own.probeDenominator);
-        auto &o = options.channels[c];
-        o.heldMillivoltsAtTip = differs ? float(plot::DisplayScale::nominalMillivolts(target)) : 0;
-        scales |= o.heldMillivoltsAtTip != current.channels[c].heldMillivoltsAtTip;
+             target.probeDenominator != own.probeDenominator))
+            millivolts[c] = float(plot::DisplayScale::nominalMillivolts(target));
     }
+    const bool scales = millivolts[0] != current.channels[0].heldMillivoltsAtTip || millivolts[1] != current.channels[1].heldMillivoltsAtTip;
     if (!time && !scales) return;
+    auto options = current;
+    options.heldTimebaseNs = timebase;
+    for (unsigned c = 0; c < 2; ++c) options.channels[c].heldMillivoltsAtTip = millivolts[c];
     if (held) beginHeldView();
     if (held && time && !prefs_.scope.keys.keepZoom) { // By default the new time/div replaces the zoom.
         options.zoom = options.zoomOut = 1;
@@ -453,7 +453,8 @@ void ApplicationController::scaleKeys(uint32_t keys, uint32_t now, uint32_t repe
     if (activeRange != previousRange) {
         const double scale = scope::VoltageRanges::millivolts(activeRange) / 1000.0 *
                              active.probeNumerator[selectedChannel_] / active.probeDenominator[selectedChannel_];
-        scopeAdjustment(tr(TextId::ScalePerDivision), scale, "V", now, "/div", selectedChannel_);
+        scopeAdjustment(tr(TextId::ScalePerDivision), scale,
+                        scope::ProbeAttenuation::unit(active.probeKind[selectedChannel_]), now, "/div", selectedChannel_);
     } else if (active.timebaseNs != previousTimebase) {
         scopeAdjustment(tr(TextId::TimePerDivision), active.timebaseNs / 1e9, "s", now, "/div");
     }
@@ -537,6 +538,7 @@ void ApplicationController::runShortcut(ScopeKeys::Shortcut destination, uint32_
         openAcquisition(destination == Shortcut::RecordMemory ? ui::AcquisitionEditor::Memory : ui::AcquisitionEditor::Timebase);
         return;
     case Shortcut::Recorder: openRecorder(now); return; // As HOLD + MODE, with the same refusals.
+    case Shortcut::Decoder: openDecoder(0); return; // On Protocol, as from Analyze.
     case Shortcut::Interleave: // Settings > Device > Performance, where the board has that control.
         state_.settingsOpen = true;
         settingsMenu_.open(ui::SettingsPage::Performance, ui::SettingsAction::Interleave);

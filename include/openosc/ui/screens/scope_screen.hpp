@@ -19,7 +19,8 @@ public:
     // panReverse: Settings > Display > Pan direction, for Zoom & Pan's Left/Right hint.
     void context(unsigned channel, plot::Focus focus, bool panReverse = false, bool math = false);
     void generator(const generator::Snapshot &output, bool captureHalved);
-    // Settings > Display > Swap CH1/CH2: the plot, footer and cards relabelled at once (HOLD included).
+    // Settings > Keys & tips > Scope shortcuts > Swap CH1/CH2: the plot, footer and cards relabelled at
+    // once (HOLD included).
     void channelView(const plot::ChannelView &view) { host_.channelView(view); cards(); }
     void counters(const scope::CounterSnapshot &snapshot);
     // False when nothing was painted (no frame shown yet, or a panel over the scope).
@@ -65,6 +66,9 @@ private:
     static constexpr uint32_t TrigdHoldMs = 500;
     bool trigd_ = false, newFrame_ = false; // newFrame_: status() called by update() for a record not shown before.
     uint32_t trigdAt_ = 0;
+    // The run state shown with the last frame (AUTO, TRIG'D, RUN, STOP ...), kept while the view has no frame of
+    // its own (rebuilt under a menu: Settings > Theme shows each theme at once) in the same mode and RUN/STOP.
+    struct FramedState { bool known = false, held = false; scope::TriggerMode mode = scope::TriggerMode::Auto; TextRef text; StatusTone tone = StatusTone::Good; } framed_;
     // The record update() was last given (sequence and timestamp, as Model::project tells records apart):
     // the same record passed again (a pan, a data refresh, a HOLD or status change) is no new frame.
     bool frameSeen_ = false;

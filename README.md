@@ -44,43 +44,37 @@ What it adds over upstream `main`:
 
 | Feature | Where | Status |
 | --- | --- | --- |
-| **Nixie digits face** for the DMM reading: glowing tube digits drawn over the dim stack of unlit cathodes, in 52, 64, 72 and 80 px | DMM: MENU > Base digits > Nixie | Proposed upstream in [#351](https://github.com/bve/OpenOSC/pull/351) |
-| **Generator frequency in the DMM's face**: with Base digits set to Segment or Nixie, the generator draws its set frequency in that face (52 px, or the standard numerals when the value is too wide). IBM and Mono keep the normal generator font | Generator screen | This branch only |
+| **Nixie face as real tube digits** for the DMM reading: thin glowing cathode wires drawn over the dim stack of the tube's ten unlit cathodes, in 52, 64, 72 and 80 px. It replaces the stroke-drawn Nixie that upstream added in 0.24.4; Panaplex is upstream's | DMM: MENU > Measurement > Appearance > Base digits > Nixie | Proposed upstream as a draft pull request from `feat/nixie-cathode-stack` |
+| **Generator frequency in the DMM's face**: with Base digits set to Segment or Nixie, the generator draws its set frequency in that face where its 52 px line fits the digits' row. Upstream's current generator layout has a shorter row, so the standard numerals show for now | Generator screen | This branch only |
 
 <table>
   <tr>
-    <td><img src=".github/images/cutting-edge/nixie-dmm-amber.png" width="320" alt="DMM in the Nixie face with the amber palette: 12.347 V DC with MIN, MAX, AVG and the bar graph"></td>
-    <td><img src=".github/images/cutting-edge/nixie-dmm-large.png" width="320" alt="DMM large reading in the Nixie face: 12.344 V DC in 80 px tube digits"></td>
+    <td><img src=".github/images/cutting-edge/nixie-dmm-stock.png" width="320" alt="DMM in the Nixie face: +12.345 V DC in amber tube digits over their unlit cathodes, with MIN, MAX, AVG and the bar graph"></td>
+    <td><img src=".github/images/cutting-edge/nixie-dmm-large.png" width="320" alt="DMM large reading in the Nixie face: +12.345 V DC in 80 px tube digits"></td>
   </tr>
   <tr>
-    <td align="center">Nixie face, amber palette</td>
+    <td align="center">Nixie face with statistics and the bar graph</td>
     <td align="center">Nixie large reading (bar graph and statistics off)</td>
   </tr>
   <tr>
-    <td><img src=".github/images/cutting-edge/nixie-ohm-large.png" width="320" alt="DMM resistance in the Nixie face: 10.600 kilohms, large reading"></td>
-    <td><img src=".github/images/cutting-edge/nixie-dmm-stock.png" width="320" alt="DMM in the Nixie face with the stock dark theme: 12.347 V DC"></td>
+    <td><img src=".github/images/cutting-edge/nixie-ohm-large.png" width="320" alt="DMM resistance in the Nixie face: 15.670 kilohms, large reading"></td>
+    <td><img src=".github/images/cutting-edge/nixie-dmm-ac.png" width="320" alt="DMM AC voltage in the Nixie face: the indicator's tilde before 23.047 V"></td>
   </tr>
   <tr>
     <td align="center">Nixie, resistance</td>
-    <td align="center">Nixie with the stock theme</td>
-  </tr>
-  <tr>
-    <td><img src=".github/images/cutting-edge/nixie-generator.png" width="320" alt="Signal generator with the set frequency 1.00000 kHz in Nixie tube digits"></td>
-    <td></td>
-  </tr>
-  <tr>
-    <td align="center">Generator frequency in the Nixie face</td>
-    <td></td>
+    <td align="center">Nixie, AC voltage with the indicator's ~</td>
   </tr>
 </table>
 
-The DMM screenshots come from the desktop emulator (`python3 scripts/emulator.py`); the amber ones use
-[`.github/images/cutting-edge/amber-theme.json`](.github/images/cutting-edge/amber-theme.json). The generator
-screenshot comes from `python3 scripts/test_ui_screens.py --screenshots`.
+Upstream's Nixie beside this branch's:
+
+<img src=".github/images/cutting-edge/nixie-compare.png" width="660" alt="Upstream main's stroke-drawn Nixie on the left, this branch's tube digits over their unlit cathodes on the right, with and without the bar graph">
+
+The screenshots come from `python3 scripts/test_ui_screens.py --screenshots`.
 
 **Languages.** As on upstream `main`, `pio run` builds English only. With the four Nixie fonts the
-image uses 81.7% of the ZT703S flash and 80.9% of the ZT706S. Every language is still validated and
-tested. To add languages to your image:
+image uses 82.5% of the ZT703S flash and 81.8% of the ZT706S, 34.6 KB more than upstream. Every
+language is still validated and tested. To add languages to your image:
 
 ```sh
 OPENOSC_LANGUAGES=de,pl pio run        # English plus the listed languages
@@ -88,16 +82,16 @@ OPENOSC_RELEASE_LANGUAGE=de pio run    # English plus one language, as in the re
 ```
 
 [RetroGo](https://github.com/bve/OpenOSC-RetroGo) no longer fits on this branch: RetroGo leaves
-OpenOSC 1,440,768 bytes of flash, and with the Nixie fonts the ZT703S image is 1,499,072 bytes.
+OpenOSC 1,440,768 bytes of flash, and with the Nixie fonts the ZT703S image is 1,513,856 bytes.
 Use a RetroGo release for games.
 
 ## Features
 
 | Instrument | What you can do |
 | --- | --- |
-| [Oscilloscope](https://github.com/bve/OpenOSC/wiki/Oscilloscope) | Capture two channels with up to 512K points. Use [MATH](docs/SCOPE_MATH.md) to combine or filter signals. Explore Phosphor, FFT and waterfall views or run a [Bode sweep](https://github.com/bve/OpenOSC/wiki/Bode-Analyzer). |
+| [Oscilloscope](https://github.com/bve/OpenOSC/wiki/Oscilloscope) | Capture two channels with up to 512K points. Read a current clamp (100, 10 or 1 mV/A) in amperes. Use [MATH](docs/SCOPE_MATH.md) to combine or filter signals. Explore Phosphor, FFT and waterfall views or run a [Bode sweep](https://github.com/bve/OpenOSC/wiki/Bode-Analyzer). |
 | [Protocol decoders](https://github.com/bve/OpenOSC/wiki/Protocol-Decoders) | Inspect buses including UART, CAN FD, I²C, I3C, SMBus, SWD and cJTAG. Export events to CSV. |
-| [Multimeter](https://github.com/bve/OpenOSC/wiki/Multimeter) | Measure temperature, charge and 4–20 mA loops. [Check parts against limits](docs/DMM_QC_CHECK.md), record readings and review sessions on the device. |
+| [Multimeter](https://github.com/bve/OpenOSC/wiki/Multimeter) | Measure temperature, charge, 4–20 mA loops and current with a [clamp](docs/DMM_CURRENT_CLAMP.md). [Check parts against limits](docs/DMM_QC_CHECK.md), record readings and review sessions on the device. |
 | [Signal generator](https://github.com/bve/OpenOSC/wiki/Signal-Generator) | Generate standard waveforms, play a custom sample table or [clone a signal from Scope](docs/WAVEFORM_CLONE.md). |
 | [Remote control](https://github.com/bve/OpenOSC/wiki/USB-and-Remote-Mode) | Use [SCPI](https://github.com/bve/OpenOSC/wiki/SCPI-Reference) and [client apps](https://github.com/bve/OpenOSC/wiki/Third-Party-Applications) over USB or an optional [ESP32-C3 or ESP32-S3](https://github.com/bve/OpenOSC/wiki/Mod-ESP32-C3-Wireless-Module). |
 

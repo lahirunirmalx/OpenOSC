@@ -577,6 +577,7 @@ void ApplicationController::startBodeSweep(uint32_t now) {
     s.generatorOn = output.enabled();
     const auto excitation = excitationOf(s, s.generator);
     if (const char *why = Drives::refusal(excitation)) { view_.notify(Tooltip::Unavailable, why, now); return; }
+    if (!s.original.voltageOnly()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgNeedsVoltageProbe), now); return; }
     if (!s.sweep.start(s.settings, grid, s.original, s.points)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgBodeCannotStart), now); return; }
     if (++s.sweepId == 0) ++s.sweepId;
     s.run = s.settings; s.excitation = excitation; s.runDrive = s.drive; // The run as it runs.
@@ -789,7 +790,7 @@ int16_t ApplicationController::remoteBodeAction(const char *name, const MenuRequ
         // Over a property panel as from Analyze; never over Settings, a list of files, a confirmation or a wizard.
         const bool modal = state_.settingsOpen || panel_ == Panel::Confirmation || panel_ == Panel::Images || panel_ == Panel::Captures ||
                            panel_ == Panel::Sessions || panel_ == Panel::QcFiles || panel_ == Panel::AwgFiles || panel_ == Panel::Zero ||
-                           panel_ == Panel::InterleaveMatch || panel_ == Panel::GainMatch || panel_ == Panel::Companion;
+                           panel_ == Panel::InterleaveMatch || panel_ == Panel::GainMatch || panel_ == Panel::Companion || panel_ == Panel::Themes;
         if (busy || modal) return -221;
         openBode(now); // Or a notice why not (RUN, both channels, no interleave, the last restore whole).
         return panel_ == Panel::Bode ? 0 : -221;

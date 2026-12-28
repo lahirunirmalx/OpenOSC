@@ -29,8 +29,12 @@ void GeneratorScreen::digits(const char *text) {
     auto *label = elements.get(ElementId::Reading);
     const auto &box = host_.theme().elements[unsigned(MeasurementMode::Generator)][unsigned(ElementId::Reading)];
     const lv_font_t *font = Elements::font(box.font); // IBM and Mono: the theme's font, as before.
-    if (face_ == MeterStyles::Segment || face_ == MeterStyles::Nixie) // The largest that fits, else the shared numerals.
-        font = MeterReading::font(text, box.width, MeterStyles::reading(face_, DigitsSize), false);
+    if (face_ == MeterStyles::Segment || face_ == MeterStyles::Nixie) { // The largest that fits, else the shared numerals.
+        // The digits' row lies between the title and the Applied row: a face taller than the theme's
+        // font would cover both, so it keeps the theme's.
+        const auto *faced = MeterReading::font(text, box.width, MeterStyles::reading(face_, DigitsSize), false);
+        if (faced->line_height <= font->line_height) font = faced;
+    }
     if (lv_obj_get_style_text_font(label, LV_PART_MAIN) != font) lv_obj_set_style_text_font(label, font, 0);
     elements.text(ElementId::Reading, text);
 }

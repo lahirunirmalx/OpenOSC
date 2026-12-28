@@ -113,7 +113,7 @@ bool Engine::meterSystemCommand(const Command &c) {
                 if (!std::isfinite(deciC) || deciC < dmm::TemperatureSettings::Minimum || deciC > dmm::TemperatureSettings::Maximum ||
                     std::fabs(value * 10 - deciC) > 1e-8) error(-222);
                 else {
-                    settings.junctionDeciC = int32_t(deciC);
+                    settings.junctionDeciC = int16_t(deciC);
                     settings.source = dmm::JunctionSource::Manual;
                     if (!backend_.meterTemperature(settings)) error(-221);
                 }
@@ -141,6 +141,57 @@ bool Engine::meterSystemCommand(const Command &c) {
             else {
                 settings.type = dmm::ThermocoupleType(index);
                 if (!backend_.meterTemperature(settings)) error(-221);
+            }
+        }
+        return true;
+    }
+    if (match("SYSTem:DMM:TEMPerature:SENSor")) { // GitHub #641: a thermocouple, or a platinum RTD.
+        static constexpr const char *sensors[] = {"TC", "PT100", "PT200", "PT500", "PT1000", "PT2000"};
+        static_assert(sizeof sensors / sizeof *sensors == unsigned(dmm::TemperatureSensor::Count), "a word per sensor");
+        auto settings = backend_.meterTemperature();
+        if (c.query) reply("%s", sensors[unsigned(settings.sensor)]);
+        else if (!*c.argument) error(-109);
+        else {
+            unsigned index = 0;
+            while (index < unsigned(dmm::TemperatureSensor::Count) && !Header::word(c.argument, sensors[index])) ++index;
+            if (index == unsigned(dmm::TemperatureSensor::Count)) error(-224);
+            else {
+                settings.sensor = dmm::TemperatureSensor(index);
+                if (!backend_.meterTemperature(settings)) error(-221);
+            }
+        }
+        return true;
+    }
+    if (match("SYSTem:DMM:TEMPerature:LEAD")) { // GitHub #641: the RTD leads' resistance, ohm, 0 to 2.55 in steps of 0.01.
+        auto settings = backend_.meterTemperature();
+        if (c.query) number(settings.leadOhms());
+        else {
+            double value;
+            if (argument(c, value)) {
+                const double centiOhms = std::round(value * 100);
+                if (!std::isfinite(centiOhms) || centiOhms < 0 || centiOhms > UINT8_MAX || std::fabs(value * 100 - centiOhms) > 1e-6)
+                    error(-222);
+                else {
+                    settings.leadCentiOhms = uint8_t(centiOhms);
+                    if (!backend_.meterTemperature(settings)) error(-221);
+                }
+            }
+        }
+        return true;
+    }
+    if (match("SYSTem:DMM:TEMPerature:OFFSet")) { // GitHub #608: in degC, whatever unit the screen shows.
+        auto settings = backend_.meterTemperature();
+        if (c.query) number(settings.offsetCelsius());
+        else {
+            double value;
+            if (argument(c, value)) {
+                const double deciC = std::round(value * 10);
+                if (!std::isfinite(deciC) || std::fabs(deciC) > dmm::TemperatureSettings::OffsetLimit ||
+                    std::fabs(value * 10 - deciC) > 1e-8) error(-222);
+                else {
+                    settings.offsetDeciC = int8_t(deciC);
+                    if (!backend_.meterTemperature(settings)) error(-221);
+                }
             }
         }
         return true;
@@ -187,11 +238,14 @@ bool Engine::meterSystemCommand(const Command &c) {
     } else if (match("SYSTem:DMM:RANGe:LIST")) {
         // The full scales (SI) of the current function, in RANGE index order: count,max1,max2...
         if (!c.query) { error(-109); return true; }
-        unsigned count = 0; const auto *ranges = dmm::Ranges::list(backend_.meterFunction(), count);
+        // A current clamp: the ranges of the voltage function it is measured in, in the readings' amperes.
+        const auto &result = backend_.meter();
+        const auto function = result.clamp.active() ? dmm::Functions::identify(result) : backend_.meterFunction();
+        unsigned count = 0; const auto *ranges = dmm::Ranges::list(function, count);
         if (!ranges) { reply("0"); return true; }
         char text[ReplyBytes]; size_t used = size_t(std::snprintf(text,sizeof text,"%u",count));
         for (unsigned i = 0; i < count && used < sizeof text; ++i) {
-            char value[56]; Decimal::number(ranges[i].maximumSi,value,sizeof value);
+            char value[56]; Decimal::number(ranges[i].maximumSi * dmm::CurrentClamp::amperesPerVolt(result.clamp.scale),value,sizeof value);
             used += size_t(std::snprintf(text+used,sizeof text-used,",%s",value));
         }
         reply("%s", text);

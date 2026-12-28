@@ -1,6 +1,7 @@
 #include "openosc/settings/theme_migration.hpp"
 #include "openosc/storage/layout.hpp"
 #include "openosc/settings/theme.hpp"
+#include "openosc/settings/theme_colors.hpp"
 #include "openosc/settings/json_input.hpp"
 #include "openosc/settings/json_workspace.hpp"
 #include "openosc/settings/plot_json.hpp"
@@ -98,6 +99,7 @@ bool ThemeParser::parse(const char* json, size_t bytes, Theme& output) {
     if (!candidateSlot || !referenceSlot) return false;
     Theme &candidate = candidateSlot.make([layout] { return Theme::defaults(layout); });
     if(root.containsKey("plot")&&(!root["plot"].is<JsonObjectConst>()||!PlotJson::parse(root["plot"],candidate.plot)))return false;
+    if (root.containsKey("filters") && !PlotJson::parseFilters(root["filters"], candidate.filters)) return false;
     const auto colors = root["colors"];
     if (!colors.isNull() && !colors.is<JsonObjectConst>()) return false;
     // Old generated files wrote all twelve palette entries, including the stock MATH in CH2's sky (#184).
@@ -121,10 +123,8 @@ bool ThemeParser::parse(const char* json, size_t bytes, Theme& output) {
     const auto math = colors["math"];
     if (!paletteColor("cursor", candidate.cursor) || !color(math, candidate.math)) return false;
     if (legacyStock && !math.isNull() && candidate.math == 0x38bdf8) candidate.math = Theme::StockMath;
-    for (auto& screen : candidate.elements) for (auto& e : screen)
-        e.color = e.color == 0x38bdf8 ? candidate.accent
-                  : e.color == 0xfacc15 ? candidate.channel1
-                  : e.color == 0xfb923c ? candidate.generator : candidate.foreground;
+    const auto palette = ThemeColors::of(candidate);
+    for (auto& screen : candidate.elements) for (auto& e : screen) e.color = palette.values[ThemeColors::followed(e.color)];
     for (unsigned mode = 0; mode < InstrumentModeCount; ++mode)
         if (!elements(root[ThemeScreenKeys[mode]], candidate.elements[mode])) return false;
     // An older firmware's stock DMM body (fonts included) first: the legacy check below then sees it as stock.

@@ -78,6 +78,7 @@
         "face_ibm": "IBM",
         "face_mono": "Mono",
         "face_segment": "Segmentos",
+        "face_panaplex": "Panaplex",
         "face_nixie": "Nixie",
         "palette_dark": "Oscura",
         "palette_amber": "Ámbar",
@@ -245,10 +246,6 @@
         "settings_reload_theme_json": {
             "full": "Recargar JSON del tema",
             "short": "Recargar tema JSON"
-        },
-        "settings_use_built_in_theme": {
-            "full": "Usar tema integrado",
-            "short": "Tema integrado"
         },
         "settings_reload_settings_json": {
             "full": "Recargar JSON de ajustes",
@@ -480,8 +477,6 @@
         },
         "shortcut_measurements": "Mediciones",
         "shortcut_acquisition": "Adquisición",
-        "usb_auto_only": "Auto (solo {mhz} MHz)",
-        "usb_enabled_only": "Activado (solo {mhz} MHz)",
         "disabled": "Desactivado",
         "enabled": "Activado",
         "auto": "Auto",
@@ -502,14 +497,8 @@
         "measuring": "Midiendo...",
         "not_measured": "No medido",
         "adc_codes": "{value} códigos",
-        "usb_off_at": "{mode}, inactivo a {mhz}",
         "usb_off_on_hsi": "{mode}, inactivo en HSI",
-        "theme_built_in": "Tema: integrado",
-        "theme_custom": "Tema: JSON propio",
-        "header_performance": {
-            "full": "Datos USB solo a 200 MHz, sin reinicio",
-            "short": "USB solo a 200 MHz"
-        },
+        "header_performance": "Se aplica sin reiniciar",
         "header_power": {
             "full": "USB / salida activa impiden autoapagado",
             "short": "USB/salida impiden autoapagado"
@@ -732,6 +721,7 @@
         "msg_bode_stop_must_be_above_start": "Bode: Fin debe ser mayor que Inicio",
         "msg_generator_state_unconfirmed_set_output_in_gen": "Estado del generador sin confirmar: ajuste la salida en GEN",
         "msg_bode_cannot_start": "Bode: no se puede iniciar",
+        "msg_needs_voltage_probe": "No con sonda de corriente: elija Tipo Tensión",
         "msg_bode_no_csv_while_shutting_down": "Bode: sin CSV durante el apagado",
         "msg_bode_a_csv_is_being_saved": "Bode: se está guardando un CSV",
         "msg_bode_nothing_finished_to_save": "Bode: nada terminado que guardar",
@@ -1145,6 +1135,9 @@
         "channel": "Canal",
         "coupling": "Acoplamiento",
         "probe": "Sonda",
+        "probe_type": "Tipo",
+        "probe_voltage": "Tensión",
+        "probe_current": "Corriente",
         "scale_per_division": "Escala / div",
         "analog_zero": "Cero analógico",
         "invert": "Invertir",
@@ -1277,6 +1270,7 @@
             "full": "Rechazo de ruido",
             "short": "Rechazo ruido"
         },
+        "trigger_holdoff": "Retención",
         "trigger_low_level": "Nivel bajo",
         "trigger_time": "Tiempo",
         "trigger_lower_limit": {
@@ -1478,6 +1472,12 @@
             "full": "Registro de sesión",
             "short": "Registro sesión"
         },
+        "meter_temperature_sensor": "Sensor",
+        "meter_lead_resistance": "Resistencia de cables",
+        "meter_temperature_offset": {
+            "full": "Corrección de temperatura",
+            "short": "Corrección temp."
+        },
         "meter_thermocouple_type": "Tipo de termopar",
         "meter_junction_source": {
             "full": "Fuente de unión fría",
@@ -1580,6 +1580,10 @@
         "voltage_warning_ac": "Umbral AC",
         "voltage_warning_color": "Color de lectura",
         "voltage_warning_notice": "Señal de peligro desde el umbral",
+        "meter_current_clamp": "Pinza amperimétrica",
+        "meter_dbm_reference": "Referencia dBm",
+        "meter_dbm_custom": "Ref. dBm propia",
+        "meter_dbm_custom_choice": {"full": "Personalizado", "short": "Pers."},
         "current_loop_row": "Lazo 4-20 mA",
         "current_loop_zero_row": "Lazo 0-20 mA",
         "current_loop_title": "LAZO 4-20 mA",
@@ -2482,6 +2486,7 @@
         "decoder_threshold": "Umbral {pair}",
         "decoder_hysteresis": "Histéresis",
         "decoder_hysteresis_mv": "Histéresis mV",
+        "decoder_hysteresis_ma": "Histéresis mA",
         "decoder_min_pulse": "Pulso mín.",
         "decoder_detect_baud": {
             "full": "Detectar baudios",
@@ -2532,7 +2537,9 @@
             "short": "Normal (rep. alto)"
         },
         "decoder_manual_millivolts": "Manual (mV)",
+        "decoder_manual_milliamperes": "Manual (mA)",
         "decoder_auto_floor": "Auto ({percent} %, mín {volts} V)",
+        "decoder_auto_floor_amperes": "Auto ({percent} %, mín {amperes} A)",
         "decoder_auto_swing": "Auto ({percent} % de la excursión)",
         "decoder_live_refused": {
             "full": "En vivo aún no disponible: Completo",
@@ -2571,6 +2578,7 @@
             "full": "No decodificado por este firmware",
             "short": "No admitido por el firmware"
         },
+        "decode_probe_types": "Líneas en V y A: elija un Tipo en CH1 y CH2",
         "decode_coupling": {
             "full": "Fuente con acoplamiento AC: ponga DC en CH1 y CH2",
             "short": "Fuente en AC: ponga DC en CH1/CH2"
@@ -2964,6 +2972,30 @@
         "qc_verdict_fail_upper_readings": "Dispersión bien, muy cerca del límite superior: lecturas fuera de límites",
         "qc_verdict_fail_lower_readings": "Dispersión bien, muy cerca del límite inferior: lecturas fuera de límites",
         "qc_verdict_tight_off_readings": "Dispersión justa y descentrada: lecturas fuera de límites",
-        "qc_verdict_wide_readings": "Dispersión demasiado amplia: lecturas fuera de límites"
+        "qc_verdict_wide_readings": "Dispersión demasiado amplia: lecturas fuera de límites",
+        "theme_built_in_row": "Integrado",
+        "theme_active": "Activo",
+        "msg_not_a_theme": "No es un tema",
+        "theme_save_colors": "Guardar colores como tema nuevo",
+        "msg_theme_saved_as": "Guardado como {name}",
+        "msg_cannot_save_theme": "No se puede guardar el tema",
+        "theme_keep": "Usar",
+        "msg_theme_applied": "Tema aplicado",
+        "themes_loading": "Cargando temas",
+        "theme_delete_title": "Eliminar tema",
+        "msg_theme_deleted": "Tema eliminado",
+        "msg_cannot_delete_theme": "No se puede eliminar el tema",
+        "msg_themes_truncated": "Se muestran {shown} de {total} temas",
+        "channel_filter": "Filtro",
+        "channel_filter_hint": "Cambia la traza y sus medidas en pantalla. Disparo, FFT, MATH y registros usan la entrada sin filtrar.",
+        "controls_filter_details": "Mostrar detalles del filtro",
+        "channel_filter_cutoff_title": "CH{channel} frecuencia de corte",
+        "channel_filter_range": "Corte: de 10 Hz a 50 MHz",
+        "keypad_enter": "Aceptar",
+        "plot_filter_cutoff": "CH{channel} sin filtrar: muestreo insuficiente",
+        "plot_filter_period": {
+            "full": "CH{channel} sin filtrar: falta un periodo de red en pantalla",
+            "short": "CH{channel} sin filtrar: aumente tiempo/div"
+        }
     }
 }

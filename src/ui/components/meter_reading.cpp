@@ -1,8 +1,10 @@
 #include "openosc/ui/components/meter_reading.hpp"
 #include "openosc/i18n/utf8.hpp"
-#include "openosc/ui/fonts.hpp"
+#include "openosc/ui/components/nixie_digits.hpp"
+#include "openosc/ui/components/tube_digits.hpp"
 #include "openosc/ui/format/meter.hpp"
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 
 namespace openosc::ui {
@@ -24,6 +26,9 @@ bool covers(const lv_font_t *font, const char *text) {
     }
     return true;
 }
+void longMode(lv_obj_t *label, lv_label_long_mode_t mode) {
+    if (lv_label_get_long_mode(label) != mode) lv_label_set_long_mode(label, mode);
+}
 int sign(const lv_font_t *font, const char *magnitude) { return lv_font_get_glyph_width(font, '-', uint8_t(*magnitude)); }
 const char *magnitude(const char *text) { return MeterReading::negative(text) ? text + 1 : text; }
 } // namespace
@@ -39,11 +44,26 @@ const lv_font_t *MeterReading::font(const char *text, int available, const Readi
     }
     return fonts.fonts[fonts.count - 1];
 }
-void MeterReading::show(lv_obj_t *label, const char *text, const lv_font_t *font, bool reserveSign) {
+bool MeterReading::show(lv_obj_t *label, const char *text, const lv_font_t *font, bool reserveSign, char mark) {
     if (lv_obj_get_style_text_font(label, LV_PART_MAIN) != font) lv_obj_set_style_text_font(label, font, 0);
-    const int padding = reserveSign && !negative(text) ? sign(font, text) : 0;
+    // A glow leaves the text's box, where Elements' clipped labels end. The box is as wide as the text, so
+    // the wrapping mode, which does not clip its sides, keeps one line.
+    longMode(label, TubeDigits::glows(font) ? LV_LABEL_LONG_MODE_WRAP : LV_LABEL_LONG_MODE_CLIP);
+    char marked[32];
+    const bool column = reserveSign && !negative(text);
+    if (column && mark && *text >= '0' && *text <= '9' && NixieDigits::has(font) && std::strlen(text) + 1 < sizeof marked) {
+        std::snprintf(marked, sizeof marked, "%c%s", mark, text); // As wide as the minus: the digits stay in place.
+        text = marked;
+    }
+    const int padding = column && text != marked ? sign(font, text) : 0;
     if (lv_obj_get_style_pad_left(label, LV_PART_MAIN) != padding) lv_obj_set_style_pad_left(label, padding, 0);
-    if (std::strcmp(lv_label_get_text(label), text)) lv_label_set_text(label, text);
+    if (!std::strcmp(lv_label_get_text(label), text)) return false;
+    lv_label_set_text(label, text);
+    return true;
+}
+const char *MeterReading::text(lv_obj_t *label) {
+    const char *text = lv_label_get_text(label);
+    return *text == '+' || *text == '~' ? text + 1 : text;
 }
 int MeterReading::contentWidth(lv_obj_t *label) {
     return lv_obj_get_style_pad_left(label, LV_PART_MAIN) + width(lv_obj_get_style_text_font(label, LV_PART_MAIN), lv_label_get_text(label));
@@ -53,8 +73,8 @@ int MeterReading::unitArea(const lv_font_t *font, const char *current) {
     for (const char *unit : MeterText::ReadingUnits) widest = std::max(widest, width(font, unit));
     return widest;
 }
-void MeterReading::showRow(lv_obj_t *reading, lv_obj_t *unit, const char *text, const ReadingFonts &fonts,
-                           const lv_area_t &box, const lv_area_t &unitBadge, UnitPlacement placement, int gap, bool overload) {
+bool MeterReading::showRow(lv_obj_t *reading, lv_obj_t *unit, const char *text, const ReadingFonts &fonts,
+                           const lv_area_t &box, const lv_area_t &unitBadge, UnitPlacement placement, int gap, bool overload, char mark) {
     const auto *unitFont = lv_obj_get_style_text_font(unit, LV_PART_MAIN);
     const int boxWidth = lv_area_get_width(&box);
     // Every font on the largest one's baseline: a fallback size sits on the same line.
@@ -69,10 +89,10 @@ void MeterReading::showRow(lv_obj_t *reading, lv_obj_t *unit, const char *text, 
     if (overload) { // OL across the whole box, no unit beside it.
         const auto *font = MeterReading::font(text, boxWidth, fonts, false);
         align(reading, LV_TEXT_ALIGN_CENTER);
-        show(reading, text, font, false);
+        const bool changed = show(reading, text, font, false);
         place(reading, font, box.x1, boxWidth);
         place(unit, unitFont, box.x2, 1);
-        return;
+        return changed;
     }
     const bool centred = placement == UnitPlacement::CentredRow;
     const bool above = placement == UnitPlacement::Above;
@@ -82,7 +102,7 @@ void MeterReading::showRow(lv_obj_t *reading, lv_obj_t *unit, const char *text, 
     const int space = area ? gap : 0;
     const auto *font = MeterReading::font(text, boxWidth - space - area, fonts);
     align(reading, LV_TEXT_ALIGN_RIGHT);
-    show(reading, text, font);
+    const bool changed = show(reading, text, font, true, mark);
     const int slot = sign(font, magnitude(text));
     const int digits = contentWidth(reading), whole = digits + space + area;
     const int left = centred ? box.x1 + (boxWidth - (whole - slot)) / 2 - slot : box.x2 + 1 - whole;
@@ -97,39 +117,10 @@ void MeterReading::showRow(lv_obj_t *reading, lv_obj_t *unit, const char *text, 
         align(unit, LV_TEXT_ALIGN_LEFT);
         place(unit, unitFont, std::min<int>(x + digits + space, box.x2), area);
     }
+    return changed;
 }
 void MeterReading::release(lv_obj_t *label) {
     if (lv_obj_get_style_pad_left(label, LV_PART_MAIN)) lv_obj_set_style_pad_left(label, 0, 0);
-}
-void MeterReading::tubes(lv_obj_t *label) {
-    lv_obj_add_event_cb(label, [](lv_event_t *event) {
-        auto *self = static_cast<lv_obj_t *>(lv_event_get_current_target(event));
-        const auto *font = lv_obj_get_style_text_font(self, LV_PART_MAIN);
-        if (font != &openosc_nixie_80 && font != &openosc_nixie_72 && font != &openosc_nixie_64 && font != &openosc_nixie_52)
-            return; // A fallback size (numeric, UI) has no cathode stack.
-        lv_draw_letter_dsc_t letter;
-        lv_draw_letter_dsc_init(&letter);
-        letter.font = font;
-        letter.unicode = 0xE000;
-        letter.color = lv_obj_get_style_text_color(self, LV_PART_MAIN);
-        letter.opa = UnlitOpacity;
-        lv_area_t content;
-        lv_obj_get_content_coords(self, &content);
-        auto *layer = lv_event_get_layer(event);
-        const char *text = lv_label_get_text(self);
-        uint32_t index = 0; // Characters, not bytes (lv_label_get_letter_pos).
-        for (const char *c = text; *c; ++c) {
-            if ((uint8_t(*c) & 0xC0) == 0x80) continue; // A UTF-8 continuation byte.
-            if (*c >= '0' && *c <= '9') {
-                lv_point_t at;
-                lv_label_get_letter_pos(self, index, &at);
-                // lv_draw_letter takes the glyph's pivot, the middle of its advance on the base line.
-                const lv_point_t point{content.x1 + at.x + lv_font_get_glyph_width(font, '0', 0) / 2,
-                                       content.y1 + at.y + font->line_height - font->base_line};
-                lv_draw_letter(layer, &letter, &point);
-            }
-            ++index;
-        }
-    }, LV_EVENT_DRAW_MAIN_BEGIN, nullptr);
+    if (lv_label_get_long_mode(label) == LV_LABEL_LONG_MODE_WRAP) longMode(label, LV_LABEL_LONG_MODE_CLIP); // show()'s.
 }
 } // namespace openosc::ui

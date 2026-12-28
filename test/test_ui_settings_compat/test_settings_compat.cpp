@@ -125,7 +125,67 @@ void test_long_backlight_timeout_is_written_for_older_builds() {
     }
 }
 
+// The gas-discharge digits (GitHub #732) are written as Segment, which older builds have, and by number
+// under a key they ignore: builds before them refuse a file with an unknown "face".
+void test_tube_face_is_written_for_older_builds() {
+    for (unsigned i = 0; i < 2; ++i) {
+        const unsigned face = MeterPreferences::LegacyFaces + i;
+        const auto key = "\"tube\": " + std::to_string(i + 1);
+        Preferences prefs = changed();
+        prefs.meter.face = uint8_t(face);
+        prefs.meter.appearance[MeterRole::Reading].font = uint8_t(MeterAppearanceCatalog::ReadingPanaplex + i);
+        const auto json = encode(prefs);
+        TEST_ASSERT_TRUE(json.find("\"face\": \"segment\"") != std::string::npos);
+        const auto read = parse(replaced(json, key, key)); // The key is there.
+        TEST_ASSERT_EQUAL_UINT32(face, read.meter.face);
+        TEST_ASSERT_EQUAL_UINT32(face, read.meter.appearance[MeterRole::Reading].font);
+        TEST_ASSERT_EQUAL_UINT32(33, read.brightness);
+        // An older editor chose another face and left the key: its choice stands.
+        TEST_ASSERT_EQUAL_UINT32(1, parse(replaced(json, "\"face\": \"segment\"", "\"face\": \"mono\"")).meter.face);
+        // Without the key, or with a newer build's value: Segment, the rest of the file kept.
+        assertKept(parse(replaced(json, key, "\"tube_\": 0")));
+        for (const char *unknown : {"\"numitron\"", "0", "3", "-1", "null"}) assertKept(parse(replaced(json, key, std::string("\"tube\": ") + unknown)));
+    }
+    TEST_ASSERT_TRUE(encode(changed()).find("\"tube\"") == std::string::npos); // Other faces: the plain key alone.
+}
+
+// cutting-edge: this branch's earlier builds wrote "face": "nixie". The file is kept, the face is Nixie
+// and it is written back the upstream way.
+void test_branch_nixie_face_is_read() {
+    Preferences prefs = changed();
+    prefs.meter.face = uint8_t(MeterPreferences::LegacyFaces - 1);
+    const auto read = parse(replaced(encode(prefs), "\"face\": \"segment\"", "\"face\": \"nixie\""));
+    TEST_ASSERT_EQUAL_UINT32(MeterPreferences::Faces - 1, read.meter.face);
+    TEST_ASSERT_EQUAL_UINT32(33, read.brightness);
+    const auto written = encode(read);
+    TEST_ASSERT_TRUE(written.find("\"face\": \"segment\"") != std::string::npos);
+    TEST_ASSERT_TRUE(written.find("\"tube\": 2") != std::string::npos);
+}
+
 // SYST:SET reads and writes a backlight timeout in minutes as itself, never as older builds' 120 s.
+// The packed layout (PreferencesJson::Form::Packed) keeps every DMM look; a file that fits is saved in the
+// layout older builds read.
+void test_packed_dmm_looks_round_trip() {
+    auto prefs = changed();
+    for (unsigned i = 0; i < MeterAppearance::Roles; ++i) {
+        const auto &info = MeterAppearanceCatalog::role(MeterRole(i));
+        auto &look = prefs.meter.appearance.roles[i];
+        look.setColor(i & 1 ? ColorValue::named(ColorCatalog::Graphite) : ColorValue::custom(0x12ab00 + i));
+        if (info.fonts) look.font = uint8_t(info.fonts - 1);
+        if (info.styles) look.style = uint8_t(info.styles - 1);
+    }
+    const std::string packed(buffer, PreferencesJson::encode(prefs, buffer, sizeof buffer, false, nullptr, PreferencesJson::Form::Packed));
+    TEST_ASSERT_TRUE(packed.find("\"reading\":\"graphite,nixie\"") != std::string::npos);
+    TEST_ASSERT_TRUE(packed.find("{\"color\"") == std::string::npos);
+    const auto read = parse(packed);
+    assertKept(read);
+    TEST_ASSERT_TRUE(read.meter.appearance == prefs.meter.appearance);
+
+    const std::string saved(buffer, PreferencesJson::encodeFile(prefs, buffer, sizeof buffer));
+    TEST_ASSERT_TRUE(saved.find("\"color\"") != std::string::npos);
+    TEST_ASSERT_TRUE(parse(saved).meter.appearance == prefs.meter.appearance);
+}
+
 void test_long_backlight_timeout_through_setting_paths() {
     using Status = SettingPaths::Status;
     const auto *setting = SettingPaths::find("display.backlight_timeout_s");
@@ -220,6 +280,9 @@ int main() {
     RUN_TEST(test_stale_extension_cannot_override_the_base_function);
     RUN_TEST(test_current_loop_is_written_for_older_builds);
     RUN_TEST(test_long_backlight_timeout_is_written_for_older_builds);
+    RUN_TEST(test_tube_face_is_written_for_older_builds);
+    RUN_TEST(test_branch_nixie_face_is_read);
+    RUN_TEST(test_packed_dmm_looks_round_trip);
     RUN_TEST(test_long_backlight_timeout_through_setting_paths);
     RUN_TEST(test_wrong_type_still_refuses_the_file);
     RUN_TEST(test_two_line_decoder_round_trip);

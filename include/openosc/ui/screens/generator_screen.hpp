@@ -22,8 +22,9 @@ public:
     // A panel's keys (ParameterBar::context) with the last output's values; the texts live here.
     const SoftKeys &keys(const GeneratorKeys &keys);
     // The DMM's digits face as drawn (MeterPreferences::readingFace) for the frequency digits:
-    // Segment and Nixie draw them in that face at up to DigitsSize; IBM and Mono keep the theme's
-    // font. Takes effect at the next update().
+    // Segment and Nixie draw them in that face at up to DigitsSize where its line is no taller than
+    // the theme's font (the row between the title and Applied); IBM and Mono keep the theme's font.
+    // Takes effect at the next update().
     void face(unsigned face) { face_ = face; }
     static constexpr unsigned DigitsSize = 52; // The faces' smallest size: the frequency block's digits row.
 

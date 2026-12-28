@@ -1,4 +1,7 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/application/theme_browser.hpp"
+#include "openosc/ui/editors/theme_list.hpp"
+#include <climits>
 #include "openosc/i18n/text.hpp"
 #include "openosc/decode/table_text.hpp"
 #include "openosc/ui/scope/column_cache.hpp"
@@ -112,6 +115,14 @@ void ApplicationController::refreshSoftKeys() {
 #if defined(__arm__)
     } else if (panel_ == Panel::Companion && companionSoftKeys(keys)) {
 #endif
+    } else if (panel_ == Panel::Themes) { // F1 deletes the theme framed; F3 puts back the one in force, F4 keeps the one shown.
+        keys = Keys::list(false);
+        if (themeBrowser_ && !themeBrowser_->loading) {
+            const ui::ThemeList list(themeBrowser_->catalog, UINT_MAX);
+            if (list.theme(navigator_.row())) keys.keys[0] = {TextId::MsgDelete, "", true}; // Empty on Built-in, Reload.
+            keys.keys[2] = {TextId::Cancel, "", true};
+            keys.keys[3] = {TextId::ThemeKeep, "", true};
+        }
     } else if (panel_ != Panel::None) keys = Keys::list(editing);
     else { // Decoder: Protocol, View, Jump (HOLD only), then Off or Detail back.
         static constexpr TextId views[] = {TextId::DecodeViewWave, TextId::DecodeViewSplit, TextId::MsgTable};
@@ -284,7 +295,7 @@ void ApplicationController::displayData(uint32_t now) {
         }
         if (options.cursors.voltage && !channelShown(options.cursors.channel) && channelShown(options.cursors.channel^1)) {
             auto cursors=options.cursors; cursors.channel^=1;
-            view_.waveform().cursorLines(cursors); queuePlotSave(now);
+            view_.cursorLines(cursors); queuePlotSave(now);
         }
         followShownChannel();
         if (options.mode==plot::Mode::XY && (!channelShown(0) || !channelShown(1))) {
@@ -326,7 +337,10 @@ void ApplicationController::displayData(uint32_t now) {
                 data_.skipScopeDisplayFrame();
             }
             showDecoder(now);
-            if (view_.overlayActive()) return;
+            if (view_.overlayActive()) { // Its status pill stays on show: RUN or HOLD changed from the menu (#757).
+                view_.captureStatus(data_.status(), data_.scopeHeld());
+                return;
+            }
             if (dataRefresh_ || lastScopeStatus_ != data_.status() || lastScopeHold_ != data_.scopeHeld()) {
                 view_.captureStatus(data_.status(), data_.scopeHeld());
                 lastScopeStatus_ = data_.status(); lastScopeHold_ = data_.scopeHeld();
@@ -365,8 +379,8 @@ void ApplicationController::displayData(uint32_t now) {
         // position if HOLD is waiting for the replacement. Staged settings are for the next RUN.
         view_.previewScopeWindow();
         if (!data_.scopeHoldPending() || frame.valid())
-            view_.waveform().previewPositions(data_.scopeHeld() || autoBusy() || data_.zeroBusy() ? nullptr : &data_.scopeMetadata(),
-                                              &data_.scopeRequest().trigger);
+            view_.previewScopePositions(data_.scopeHeld() || autoBusy() || data_.zeroBusy() ? nullptr : &data_.scopeMetadata(),
+                                        &data_.scopeRequest().trigger);
         // The delay and zoom factor depend on the record actually displayed, including the first frame.
         view_.scopeGenerator(data_.generator().snapshot(), captureHalved);
         showDecoder(now); // After the trace took its record: the annotations and the table are of it.
@@ -397,6 +411,7 @@ void ApplicationController::displayData(uint32_t now) {
                                           data_.meterLogger().active() || data_.meterSession().recording(),
                                           selecting, &meter.charge(), prefs_.meter.barUnit, prefs_.meter.largeReading, meter.trendTime(data_.nowUs()),
                                           warning, prefs_.meter.voltageWarningColor, &gauge, currentLoop, prefs_.meter.currentLoop, prefs_.meter.f4, meter.trendArchive()};
+            context.dbmOhms = prefs_.meter.dbm().ohms;
             context.qcActive = qc_.enabled;
             context.qcVerdict = qcVerdict_;
             if (qc_.directional && qcVerdict_ != dmm::QcVerdict::None) {
@@ -418,6 +433,7 @@ void ApplicationController::displayData(uint32_t now) {
         } else if (std::strcmp(word, lastMeterHoldWord_))
             view_.multimeterStatus(reading, meter.holding(), status, meter.relative().matches(reading), word);
         std::snprintf(lastMeterHoldWord_, sizeof lastMeterHoldWord_, "%s", word);
+        showTemperatureLine(reading, status);
     } else {
         dataAt_ = now;
         const auto output = data_.generator().snapshot();

@@ -56,10 +56,13 @@ private:
     void recordEdges(const RecordGaps &gaps);     // Their dashed edges, over the grid.
     void recordGapLabels(const RecordGaps &gaps);
     void traces();
+    void filterTags(); // Channel > Filter over the bottom left (traces.cpp).
     void glow(unsigned channel);
     void density(unsigned channel); // A graded channel's density plane, from its own palette (GitHub #85).
     bool densityShown(unsigned channel) const; // Graded with levels to draw: no trace, no glow over it.
     void spectrum();
+    // The harmonics in the distortion readout, marked over the FFT trace. Last: clear of every text drawn.
+    [[gnu::noinline]] void harmonicMarkers();
     [[gnu::noinline]] void waterfall(); // The FFT waterfall's rows, sweep marker and frequency strip (GitHub #571).
     [[gnu::noinline]] void eye();       // The eye diagram's planes, mask, status and strip (eye_drawing.cpp).
     void unavailable(); // The FFT has no result: its note in the plot.
@@ -70,11 +73,11 @@ private:
     void markers();
     void cursors();
     void scales();
-    // `at`: the columns' places in the window on show; the FFT's trace has an axis of its own.
+    // `at`, `rows`: the columns' places on show (Model::columnMap, Model::rowMap); the FFT's trace has axes of its own.
     void trace(const Trace &trace, uint32_t color, uint8_t opacity, unsigned width, Style style,
-               int offset = 0, bool center = false, const ColumnMap &at = {});
+               int offset = 0, bool center = false, const ColumnMap &at = {}, const RowMap &rows = {});
     void queueTrace(const Trace &trace, uint32_t color, uint8_t opacity, unsigned width, Style style, int offset, bool center,
-                    const ColumnMap &at);
+                    const ColumnMap &at, const RowMap &rows);
     void xy(const Point *points, unsigned count, uint32_t color, uint8_t opacity, unsigned width,
             Style style);
     void text(const char *text, int x, int y, uint32_t color, int width = 90, bool solid = false, unsigned size = 12);
@@ -84,6 +87,9 @@ private:
     void cursorLine(CursorLine name, const char *label, int x1, int y1, int x2, int y2, int tagX, int tagY);
     void triangle(Point a, Point b, Point c, uint32_t color);
     void zeroTag(unsigned channel, int zero, int centre, int bottom);
+    LabelBox clipBox(unsigned channel) const { // Its CLIP mark.
+        return {int(model_.viewport().width) - 45, 14 + int(palette_.view.slot(channel)) * 14, 44};
+    }
     void limitBadge(int y, int limit, int h, uint32_t color); // TriggerMark::limit beside the marker at y.
     lv_layer_t *layer_;
     lv_area_t frame_, area_; // area_: the plot; drawing coordinates are relative to its corner.
@@ -94,6 +100,13 @@ private:
     uint8_t bottomInset_;
     int counterHeight_, noteHeight_;
     SpectrumLabels spectrumLabels_{}; // The FFT view's labels, set by spectrum() before its cursors().
+    // The texts stacked at the bottom left, from `top` down: the channel filters' tags (traces()), then the
+    // cursors' readouts. None: below any plot.
+    struct Foot {
+        int16_t top = INT16_MAX, right = 0;
+        void add(int y, int end) { top = int16_t(y); right = std::max(right, int16_t(end)); }
+    } foot_;
+    Point cursorTags_[4]; // The cursors' letters, set by cursorLine().
 };
 class Path {
 public:

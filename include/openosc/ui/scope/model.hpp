@@ -4,10 +4,12 @@
 #include "openosc/ui/scope/adaptive_choice.hpp"
 #include "openosc/ui/scope/viewport.hpp"
 #include "openosc/ui/scope/column_map.hpp"
+#include "openosc/ui/scope/row_map.hpp"
 #include "openosc/ui/scope/persistence.hpp"
 #include "openosc/ui/scope/waterfall.hpp"
 #include "openosc/ui/scope/eye.hpp"
 #include "openosc/acquisition/analysis.hpp"
+#include "openosc/ui/scope/channel_filter.hpp"
 
 namespace openosc::plot {
 class Source;
@@ -48,6 +50,10 @@ struct CursorReadout {
     bool frequencyValid=false;
     double deltaDecibels=0;
     bool decibelsValid=false;
+    // Each line's own value, valid with its difference, which is B - A of these. A and B: seconds from
+    // DrawnWindow::zeroQ16 (frequencyValid: hertz). a and b: in levelUnit, dBFS, dBV, dBu, V, Vpk or cnt.
+    double lineA = 0, lineB = 0, levelA = 0, levelB = 0;
+    const char *levelUnit = "cnt";
 };
 struct Statistics {
     uint32_t frames = 0, projections = 0, sourceReads = 0, columns = 0, drawBatches = 0, fftCalculations = 0;
@@ -74,6 +80,11 @@ public:
         return valid_ && options_.timeView() && !metadata_.rolling && storage_.drawn.spanQ16;
     }
     ColumnMap columnMap() const { return {storage_.drawn, viewport_}; }
+    // Issue #743: a channel's axis as it is on show, its previewed position included. A change of the V/div,
+    // gain or invert whose record's samples are gone applies at once, and rowMap() stretches the drawn
+    // columns to it. The one they were projected on: axis().
+    Axis shownAxis(unsigned channel) const;
+    RowMap rowMap(unsigned channel) const { return {axes_[channel], shownAxis(channel)}; }
     bool cursorLines(const CursorOptions &cursors); // Only the overlay changes: nothing is re-projected.
     // Transient focus only affects guide visibility, never the captured frame or its projection.
     bool triggerFocus(bool focused); // Returns true when the plot needs repainting.
@@ -94,6 +105,18 @@ public:
     unsigned mathScaleStep() const { return mathScaleStep_; }
     const char *mathUnit() const { return mathUnit_; }
     MathIssue mathIssue() const { return mathIssue_; }
+    // Channel > Filter (ChannelFilters, Source::prepareFilters): a change re-projects the record and clears
+    // the trails. filterState: what the projection on show did with a channel's filter (Off for a hidden
+    // channel, before the first projection with it, and in the views that draw no filtered trace).
+    // filterIssue: why it was refused.
+    bool filters(const ChannelFilters &filters);
+    const ChannelFilters &filters() const { return filters_; }
+    FilterState filterState(unsigned channel) const {
+        if (channel > 1 || (options_.mode != Mode::Time && options_.mode != Mode::SpectrumOverlay)) return FilterState::Off;
+        return filterIssues_[channel] != MathIssue::None ? FilterState::Refused
+             : filtered_[channel] ? FilterState::Applied : FilterState::Off;
+    }
+    MathIssue filterIssue(unsigned channel) const { return channel < 2 ? filterIssues_[channel] : MathIssue::None; }
     bool captureReference(unsigned channel);
     void clearReference() { reference_ = false; }
     void clearHistory();
@@ -130,7 +153,7 @@ public:
     // untriggered, the record's pretrigger point. A live edit can preview the next position (#687).
     int triggerX() const { return triggerX_; }
     int triggerY() const {
-        return axes_[unsigned(triggerChannel_)].pixel(int32_t(triggerLevel_ * 256)) + positionOffset(unsigned(triggerChannel_));
+        return shownAxis(unsigned(triggerChannel_)).pixel(int32_t(triggerLevel_ * 256));
     }
     scope::Channel triggerChannel() const { return triggerChannel_; }
     double triggerLevel() const { return triggerLevel_; } // In the shown record's codes (trigger()).
@@ -152,6 +175,8 @@ public:
     }
     scope::SpectrumThd measureSpectrumThd(bool withNoise=true) const;
     double spectrumFrequency(unsigned permille) const;
+    // The shown FFT trace's column of a bin, between bins too; outside the plot for one off the zoomed span.
+    double spectrumColumn(double bin) const { return (bin-firstBin_)/binSpan_*(viewport_.width-1); }
     // The FFT waterfall's rows (GitHub #571) in the persistence bitmap, which that view borrows.
     // Model keeps no state of its own for them (its size is the stack budget's).
     WaterfallHistory waterfall() const { return {storage_.persistence.bytes(), storage_.persistence.byteCount()}; }
@@ -176,7 +201,7 @@ private:
     void resetAdaptive() { for (auto &choice : adaptive_) choice.reset(); }
     void adapt(const int32_t (&excursion)[2], bool fresh, uint32_t now);
     // bands: the robust estimate of each channel, from the columns when aggregated; completed here.
-    void screenSeries(const scope::FrameView &frame, const Source &source, scope::BandEstimate (&bands)[2]);
+    void screenSeries(const scope::FrameView &frame, Source &source, scope::BandEstimate (&bands)[2]);
     bool projectXY(const scope::FrameView &frame);
     // Folds a new record (or the shown one into an empty eye) into the eye diagram.
     bool projectEye(const scope::FrameView &frame, bool fresh, uint32_t now);
@@ -195,6 +220,9 @@ private:
     int16_t referenceOffset_ = 0;
     uint8_t mathScaleStep_ = 0;
     MathIssue mathIssue_ = MathIssue::None;
+    ChannelFilters filters_;
+    MathIssue filterIssues_[2]{};
+    bool filtered_[2]{};
     const char *mathUnit_ = "V";
     uint8_t projectedDivisions_ = PlotFrame::DefaultVerticalDivisions;
     bool spectrumDirty_ = true;
