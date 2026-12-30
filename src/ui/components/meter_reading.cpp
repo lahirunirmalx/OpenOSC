@@ -1,7 +1,10 @@
 #include "openosc/ui/components/meter_reading.hpp"
 #include "openosc/i18n/utf8.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/ui/components/nixie_digits.hpp"
+#include "openosc/ui/components/plugin_face.hpp"
 #include "openosc/ui/components/tube_digits.hpp"
+#endif
 #include "openosc/ui/format/meter.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -30,6 +33,16 @@ void longMode(lv_obj_t *label, lv_label_long_mode_t mode) {
     if (lv_label_get_long_mode(label) != mode) lv_label_set_long_mode(label, mode);
 }
 int sign(const lv_font_t *font, const char *magnitude) { return lv_font_get_glyph_width(font, '-', uint8_t(*magnitude)); }
+#if !defined(OPENOSC_LITE)
+// The font of the signs, which has the marks and the glow: `font`, or the user's face under a plugin's digits.
+const lv_font_t *signFont(const lv_font_t *font) {
+#if OPENOSC_PLUGINS
+    return PluginFace::signs(font);
+#else
+    return font;
+#endif
+}
+#endif
 const char *magnitude(const char *text) { return MeterReading::negative(text) ? text + 1 : text; }
 } // namespace
 bool MeterReading::fits(const char *text, int available, const lv_font_t *font) {
@@ -46,16 +59,20 @@ const lv_font_t *MeterReading::font(const char *text, int available, const Readi
 }
 bool MeterReading::show(lv_obj_t *label, const char *text, const lv_font_t *font, bool reserveSign, char mark) {
     if (lv_obj_get_style_text_font(label, LV_PART_MAIN) != font) lv_obj_set_style_text_font(label, font, 0);
+#if defined(OPENOSC_LITE)
+    const int padding = reserveSign && !negative(text) ? sign(font, text) : 0;
+#else
     // A glow leaves the text's box, where Elements' clipped labels end. The box is as wide as the text, so
     // the wrapping mode, which does not clip its sides, keeps one line.
-    longMode(label, TubeDigits::glows(font) ? LV_LABEL_LONG_MODE_WRAP : LV_LABEL_LONG_MODE_CLIP);
+    longMode(label, TubeDigits::glows(signFont(font)) ? LV_LABEL_LONG_MODE_WRAP : LV_LABEL_LONG_MODE_CLIP);
     char marked[32];
     const bool column = reserveSign && !negative(text);
-    if (column && mark && *text >= '0' && *text <= '9' && NixieDigits::has(font) && std::strlen(text) + 1 < sizeof marked) {
+    if (column && mark && *text >= '0' && *text <= '9' && NixieDigits::has(signFont(font)) && std::strlen(text) + 1 < sizeof marked) {
         std::snprintf(marked, sizeof marked, "%c%s", mark, text); // As wide as the minus: the digits stay in place.
         text = marked;
     }
     const int padding = column && text != marked ? sign(font, text) : 0;
+#endif
     if (lv_obj_get_style_pad_left(label, LV_PART_MAIN) != padding) lv_obj_set_style_pad_left(label, padding, 0);
     if (!std::strcmp(lv_label_get_text(label), text)) return false;
     lv_label_set_text(label, text);

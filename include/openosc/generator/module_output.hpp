@@ -36,15 +36,10 @@ public:
     void disable();
     // ZT706S calibration reference (GitHub #230). The module drives the jack with the factory main's
     // nominal default square (1 kHz, 50 %, 3.0 V) while the user output is off and Scope allows it.
-    // Policy changes replace the queued idle frame, or wait for powered() after a supply cut.
+    // Policy changes replace the queued idle frame.
     // Recovery uses the latest request and policy.
     // A confirmed reference reports the user's output as OFF.
     void reference(bool allowed);
-    // The DMM word without GeneratorControlBits may cut the module's supply: back in Scope the module
-    // gets the current OFF frame again instead of its power-up square (GitHub #572).
-    static constexpr uint16_t BootMs = 200; // Allow the module to start; an unacknowledged frame is retried.
-    void unpowered() { power_ = Power::Off; }
-    void powered(uint32_t now);
     void service();
     bool clockBusy() const { return !link_.suspendable(); }
     bool suspendForClock();
@@ -61,6 +56,9 @@ public:
     const Settings &settings() const { return settings_; }
     const OutputPlan &plan() const { return plan_; }
     // No DAC: no clock limit, no stream faults.
+#if defined(OPENOSC_LITE)
+    Snapshot snapshot() const { return {settings_, plan_, status(), requested_, 0, 0, OutputFault::None}; }
+#else
     Snapshot snapshot() const {
         return {settings_, plan_, status(), requested_, 0, 0, OutputFault::None, banks_.points(), banks_.source(), banks_.revision(), banks_.samples()};
     }
@@ -79,6 +77,7 @@ public:
     void abortArbitrary(const void *owner) { banks_.abort(owner); }
     bool holdsArbitrary(const void *owner) const { return banks_.holds(owner); }
     const uint16_t *arbitrarySamples() const { return banks_.samples(); } // points() codes; null: none.
+#endif
 
 private:
     bool start();
@@ -90,7 +89,9 @@ private:
     bool frame(const Settings &settings, bool on, ModuleWave::Frame &frame) const;
     void planned(const ModuleWave::Frame &frame) { plan_ = {}; plan_.count = uint16_t(frame.timing.count); plan_.actualHz = frame.actualHz; }
     void failed(uint32_t now);
+#if !defined(OPENOSC_LITE)
     ArbitraryBanks banks_;
+#endif
     ModuleLink link_;
     ModuleRecovery recovery_;
     Settings settings_;
@@ -99,8 +100,5 @@ private:
     uint32_t sentEpoch_ = 0;            // The interrupt's TC count when the frame awaiting its ACK ended.
     bool requested_ = false, running_ = false, portFailed_ = false, onWire_ = false;
     bool reference_ = false;            // OFF plays the calibration reference (reference()).
-    enum class Power : uint8_t { Ready, Off, Starting };
-    Power power_ = Power::Ready;
-    uint16_t poweredAt_ = 0; // Low bits of the tick keep this state in the driver's existing padding.
 };
 } // namespace openosc::generator

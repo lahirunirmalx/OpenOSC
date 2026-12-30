@@ -33,9 +33,17 @@ struct MeterLook {
 };
 class MeterStyles {
 public:
+#if defined(OPENOSC_LITE)
+    enum Face : uint8_t { Ibm, Mono, Segment, Faces };
+#else
     enum Face : uint8_t { Ibm, Mono, Segment, Panaplex, Nixie, Faces };
+#endif
     enum Scheme : uint8_t { Dark, Amber, Paper, Schemes };
+#if defined(OPENOSC_LITE)
+    static const char *faceName(unsigned face);     // "IBM", "Mono", "Segment"
+#else
     static const char *faceName(unsigned face);     // "IBM", "Mono", "Segment", "Panaplex", "Nixie"
+#endif
     static const char *paletteName(unsigned scheme); // "Dark", "Amber", "Paper"
     static constexpr bool colorsShell(unsigned scheme) { return scheme == Amber || scheme == Paper; }
     static MeterPalette palette(unsigned scheme, const Theme &theme);
@@ -46,5 +54,13 @@ public:
     // The resolved look of a palette, a face and the overrides over the theme (`parameters`: the
     // DMM cards' highlight, the theme's Parameters colour).
     static MeterLook look(unsigned scheme, unsigned face, const MeterAppearance &appearance, const Theme &theme, uint32_t parameters);
+#if OPENOSC_PLUGINS
+    // The colours of a DMM plugin's indicator (OSC_INDICATOR_YELLOW and up): a bright background with dark texts and marks.
+    static const MeterPalette &indicator(unsigned kind);
+    // The body of a resolved look in those colours. Its fonts, its line widths and the cards stay.
+    static void indicate(MeterLook &look, unsigned kind);
+    // A warning's or a verdict's own hue, darkened as far as a bright background needs.
+    static uint32_t readable(uint32_t color, uint32_t background);
+#endif
 };
 } // namespace openosc::ui

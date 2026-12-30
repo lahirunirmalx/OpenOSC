@@ -1,5 +1,6 @@
 #include "openosc/ui/waveform.hpp"
 #include "openosc/ui/components/elements.hpp"
+#include "openosc/ui/scope/plugin_layer.hpp"
 #include "src/core/lv_obj_event_private.h" // lv_cover_check_info_t: LVGL's cover-check protocol.
 #include <algorithm>
 #include <cstring>
@@ -11,6 +12,13 @@ int noteTop(const plot::Options &options) {
     if (options.mode == plot::Mode::Time || options.mode == plot::Mode::SpectrumOverlay)
         return plot::PlotFrame::TriggerHeight + 1;
     return options.showsSpectrum() ? 0 : 1;
+}
+// MATH, the eye and a plugin's curve have texts at the top left, below the counter.
+bool textsBelowCounter(const plot::Options &options) {
+#if OPENOSC_PLUGINS
+    if (plot::PluginLayer::running()) return true;
+#endif
+    return options.math != plot::Math::Off || options.mode == plot::Mode::Eye;
 }
 }
 lv_obj_t *WaveformWidget::create(lv_obj_t *parent) {
@@ -76,16 +84,22 @@ bool WaveformWidget::configure(const plot::Options &options) {
         lv_obj_invalidate(object_);
     return true;
 }
+#if !defined(OPENOSC_LITE)
 void WaveformWidget::filters(const plot::ChannelFilters &filters) {
     if (model_.filters(filters) && object_) lv_obj_invalidate(object_);
 }
+#endif
 void WaveformWidget::clear() {
     model_.clear();
     if (object_)
         lv_obj_invalidate(object_);
 }
 void WaveformWidget::held(bool value) {
+#if defined(OPENOSC_LITE)
+    model_.hold(value);
+#else
     model_.hold(value, lv_tick_get());
+#endif
     if (value && !held_) {
         frozenAt_ = lv_tick_get();
         if (model_.agePersistence(frozenAt_) && object_) lv_obj_invalidate(object_);
@@ -107,6 +121,11 @@ bool WaveformWidget::cursorLines(const plot::CursorOptions &cursors) {
     if (object_) lv_obj_invalidate(object_);
     return true;
 }
+#if OPENOSC_PLUGINS
+void WaveformWidget::pluginChanged() {
+    if (object_) lv_obj_invalidate(object_);
+}
+#endif
 void WaveformWidget::cursorFocus(plot::CursorLine line) {
     if (model_.cursorFocus() == line) return;
     model_.cursorFocus(line);
@@ -175,15 +194,27 @@ void WaveformWidget::counter(const char *text, uint32_t color) {
     const bool wasVisible = !lv_obj_is_hidden(counter_);
     overlayLabel(counter_, text, color, palette_.background);
     // Math and eye labels move with the counter, including on a held trace.
-    if (wasVisible != bool(*text) && (options().math != plot::Math::Off || options().mode == plot::Mode::Eye)) lv_obj_invalidate(object_);
+    if (wasVisible != bool(*text) && textsBelowCounter(options())) lv_obj_invalidate(object_);
 }
+#if !defined(OPENOSC_LITE)
+bool WaveformWidget::followSensitivity(const scope::FrameMetadata &next) {
+    if (!model_.followSensitivity(next)) return false;
+    if (object_) lv_obj_invalidate(object_);
+    return true;
+}
+#endif
 bool WaveformWidget::previewWindow() {
     if (!model_.previewWindow()) return false;
     if (object_) lv_obj_invalidate(object_);
     return true;
 }
 bool WaveformWidget::previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger) {
-    if (!model_.previewPositions(next, trigger)) return false;
+    if (model_.hasFrame()) {
+        if (!model_.previewPositions(next, trigger)) return false;
+    } else {
+        const auto plot = plotArea();
+        if (!model_.previewTrigger(next, trigger, lv_area_get_width(&plot), lv_area_get_height(&plot))) return false;
+    }
     if (object_) lv_obj_invalidate(object_);
     return true;
 }
@@ -196,10 +227,15 @@ void WaveformWidget::setFrame(const scope::FrameView &frame) {
     model_.project(frame, plot::PlotFrame::plotWidth(lv_obj_get_width(object_)),
                    plot::PlotFrame::plotHeight(lv_obj_get_height(object_)),
                    held_ ? frozenAt_ : lv_tick_get(), held_ ? nullptr : cache_);
+#if defined(OPENOSC_LITE)
+    if (dirty || model_.needsFrame() || before != model_.statistics().projections) lv_obj_invalidate(object_);
+#else
     const auto rows = model_.takeWaterfallRows();
     if (dirty || model_.needsFrame() || before != model_.statistics().projections)
         if (dirty || !invalidateRows(rows)) lv_obj_invalidate(object_);
+#endif
 }
+#if !defined(OPENOSC_LITE)
 bool WaveformWidget::invalidateRows(const plot::WaterfallHistory::Change &change) {
     if (change.whole || !change.rows) return false;
     const unsigned height = model_.waterfall().height();
@@ -216,6 +252,7 @@ bool WaveformWidget::invalidateRows(const plot::WaterfallHistory::Change &change
     }
     return true;
 }
+#endif
 void WaveformWidget::service(uint32_t now) {
     if (pulsing_) { // Its beats: one margin repaint each, none once it ends.
         const uint32_t elapsed = now - pulseAt_;
@@ -224,14 +261,19 @@ void WaveformWidget::service(uint32_t now) {
     }
     const auto &options = model_.options();
     const bool finiteTrail = options.persistenceMs && options.persistenceMs != plot::InfinitePersistence;
+#if defined(OPENOSC_LITE)
+    if (!object_ || held_ || !finiteTrail || !model_.hasFrame())
+#else
     const bool fadingEye = options.mode == plot::Mode::Eye && options.eye().history; // Its own half-life (EyeOptions::history).
     if (!object_ || held_ || (!finiteTrail && !options.hasDensityDuration() && !fadingEye) || !model_.hasFrame())
+#endif
         return;
     if (uint32_t(now - fadeAt_) < 50)
         return;
     fadeAt_ = now;
     if (model_.agePersistence(now) && lv_obj_is_visible(object_)) lv_obj_invalidate(object_);
 }
+#if !defined(OPENOSC_LITE)
 bool WaveformWidget::captureReference(unsigned channel) {
     if (!model_.captureReference(channel))
         return false;
@@ -244,6 +286,7 @@ void WaveformWidget::clearReference() {
     if (object_)
         lv_obj_invalidate(object_);
 }
+#endif
 void WaveformWidget::clearHistory() {
     model_.clearHistory();
     if (object_)
@@ -275,7 +318,7 @@ void WaveformWidget::draw(lv_event_t *event) {
     lv_area_t area;
     lv_obj_get_coords(self.object_, &area);
     int counterHeight = 0;
-    if ((self.options().math != plot::Math::Off || self.options().mode == plot::Mode::Eye) && self.counter_ && !lv_obj_is_hidden(self.counter_))
+    if (textsBelowCounter(self.options()) && self.counter_ && !lv_obj_is_hidden(self.counter_))
         counterHeight = lv_obj_get_height(self.counter_);
     const int noteHeight = self.note_ && !lv_obj_is_hidden(self.note_) ? noteTop(self.options()) + lv_obj_get_height(self.note_) : 0;
     plot::Painter(lv_event_get_layer(event), area, self.model_, self.palette_, self.inlineScales_, self.triggerMark_,

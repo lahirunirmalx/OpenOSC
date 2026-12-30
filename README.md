@@ -44,7 +44,7 @@ What it adds over upstream `main`:
 
 | Feature | Where | Status |
 | --- | --- | --- |
-| **Nixie face as real tube digits** for the DMM reading: thin glowing cathode wires drawn over the dim stack of the tube's ten unlit cathodes, in 52, 64, 72 and 80 px. It replaces the stroke-drawn Nixie that upstream added in 0.24.4; Panaplex is upstream's | DMM: MENU > Measurement > Appearance > Base digits > Nixie | Proposed upstream in [#776](https://github.com/bve/OpenOSC/pull/776) |
+| **Nixie face as real tube digits** for the DMM reading: thin glowing cathode wires drawn over the dim stack of the tube's ten unlit cathodes, in 52, 64, 72 and 80 px. It replaces the stroke-drawn Nixie that upstream added in 0.24.4; Panaplex is upstream's | DMM: MENU > Measurement > Appearance > Base digits > Nixie | Branch only. Upstream closed [#776](https://github.com/bve/OpenOSC/pull/776) and offers a Nixie tubes plugin instead |
 | **Generator frequency in the DMM's face**: with Base digits set to Segment or Nixie, the generator draws its set frequency in that face where its 52 px line fits the digits' row. Upstream's current generator layout has a shorter row, so the standard numerals show for now | Generator screen | This branch only |
 
 <table>
@@ -73,7 +73,7 @@ Upstream's Nixie beside this branch's:
 The screenshots come from `python3 scripts/test_ui_screens.py --screenshots`.
 
 **Languages.** As on upstream `main`, `pio run` builds English only. With the four Nixie fonts the
-image uses 82.5% of the ZT703S flash and 81.8% of the ZT706S, 34.6 KB more than upstream. Every
+image uses 88.8% of the ZT703S flash and 87.9% of the ZT706S, about 35 KB more than upstream. Every
 language is still validated and tested. To add languages to your image:
 
 ```sh
@@ -82,7 +82,7 @@ OPENOSC_RELEASE_LANGUAGE=de pio run    # English plus one language, as in the re
 ```
 
 [RetroGo](https://github.com/bve/OpenOSC-RetroGo) no longer fits on this branch: RetroGo leaves
-OpenOSC 1,440,768 bytes of flash, and with the Nixie fonts the ZT703S image is 1,513,856 bytes.
+OpenOSC 1,440,768 bytes of flash, and the ZT703S image is 1,627,968 bytes.
 Use a RetroGo release for games.
 
 ## Features
@@ -90,9 +90,10 @@ Use a RetroGo release for games.
 | Instrument | What you can do |
 | --- | --- |
 | [Oscilloscope](https://github.com/bve/OpenOSC/wiki/Oscilloscope) | Capture two channels with up to 512K points. Read a current clamp (100, 10 or 1 mV/A) in amperes. Use [MATH](docs/SCOPE_MATH.md) to combine or filter signals. Explore Phosphor, FFT and waterfall views or run a [Bode sweep](https://github.com/bve/OpenOSC/wiki/Bode-Analyzer). |
-| [Protocol decoders](https://github.com/bve/OpenOSC/wiki/Protocol-Decoders) | Inspect buses including UART, CAN FD, I²C, I3C, SMBus, SWD and cJTAG. Export events to CSV. |
+| [Protocol decoders](https://github.com/bve/OpenOSC/wiki/Protocol-Decoders) | Inspect buses including UART, CAN FD, I²C, I3C, SMBus, SWD, cJTAG and [MIDI](docs/DECODER_MIDI.md). Export events to CSV. |
 | [Multimeter](https://github.com/bve/OpenOSC/wiki/Multimeter) | Measure temperature, charge, 4–20 mA loops and current with a [clamp](docs/DMM_CURRENT_CLAMP.md). [Check parts against limits](docs/DMM_QC_CHECK.md), record readings and review sessions on the device. |
 | [Signal generator](https://github.com/bve/OpenOSC/wiki/Signal-Generator) | Generate standard waveforms, play a custom sample table or [clone a signal from Scope](docs/WAVEFORM_CLONE.md). |
+| [Plugins](https://github.com/bve/OpenOSC/wiki/Plugins) | Load a plugin from SPI Flash under **Settings → Plugins**. STM32 and GD32H737 use the same files. See [device support and the C guide](docs/PLUGINS.md), [experimental extensions for Measurements, MATH and Decoder](docs/PLUGIN_EXTENSIONS.md) and [example source code](sdk/plugins/examples). |
 | [Remote control](https://github.com/bve/OpenOSC/wiki/USB-and-Remote-Mode) | Use [SCPI](https://github.com/bve/OpenOSC/wiki/SCPI-Reference) and [client apps](https://github.com/bve/OpenOSC/wiki/Third-Party-Applications) over USB or an optional [ESP32-C3 or ESP32-S3](https://github.com/bve/OpenOSC/wiki/Mod-ESP32-C3-Wireless-Module). |
 
 [Where settings moved](https://github.com/bve/OpenOSC/wiki/Menu-Map#moved-settings) · [Compare stable and pre-release features](https://github.com/bve/OpenOSC/wiki/Releases-and-Versioning)
@@ -118,7 +119,9 @@ OpenOSC keeps the factory bootloader and factory calibration intact. [Return to 
 
 ## Building
 
-Run `pio run` from the repository root with [PlatformIO](https://platformio.org/). See [Building](https://github.com/bve/OpenOSC/wiki/Building) for targets and outputs, [Translating](docs/TRANSLATING.md) for languages and [Architecture](https://github.com/bve/OpenOSC/wiki/Architecture-Overview) for the source layout.
+Run `pio run` from the repository root with [PlatformIO](https://platformio.org/). See [Building](https://github.com/bve/OpenOSC/wiki/Building) for targets and outputs, [Translating](docs/TRANSLATING.md) for languages and [Architecture](https://github.com/bve/OpenOSC/wiki/Architecture-Overview) for the source layout. The first FULL application build needs internet access to download the [plugin engine](vendor/wamr/README.md).
+
+[OpenOSC LITE](docs/LITE.md) is an optional firmware configuration with the oscilloscope, multimeter and signal generator. It shares Recovery and calibration data with FULL.
 
 ## Contributing
 
