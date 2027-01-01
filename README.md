@@ -73,7 +73,7 @@ Upstream's Nixie beside this branch's:
 The screenshots come from `python3 scripts/test_ui_screens.py --screenshots`.
 
 **Languages.** As on upstream `main`, `pio run` builds English only. With the four Nixie fonts the
-image uses 88.8% of the ZT703S flash and 87.9% of the ZT706S, about 35 KB more than upstream. Every
+image uses 89.3% of the ZT703S flash and 88.5% of the ZT706S, about 35 KB more than upstream. Every
 language is still validated and tested. To add languages to your image:
 
 ```sh
@@ -82,7 +82,7 @@ OPENOSC_RELEASE_LANGUAGE=de pio run    # English plus one language, as in the re
 ```
 
 [RetroGo](https://github.com/bve/OpenOSC-RetroGo) no longer fits on this branch: RetroGo leaves
-OpenOSC 1,440,768 bytes of flash, and the ZT703S image is 1,627,968 bytes.
+OpenOSC 1,440,768 bytes of flash, and the ZT703S image is 1,638,492 bytes.
 Use a RetroGo release for games.
 
 ## Features
